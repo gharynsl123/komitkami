@@ -128,7 +128,6 @@ td.separator {
     $tabs[] = ['id' => 'rekonsiliasi', 'label' => 'Rekonsiliasi Barang'];
     @endphp
 
-
     <div class="d-flex overflow-auto">
         <ul class="nav nav-tabs border-0 flex-nowrap" id="myTab" role="tablist">
             @foreach ($tabs as $index => $tab)

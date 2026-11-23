@@ -41,13 +41,26 @@ class OrderController extends Controller
     }
     
     function create() {
+        $user = Auth::user();
+        $isCustomer = $user->hasRole('Customer') && !$user->hasAnyRole(['Admin', 'Sales']);
 
-        $brand = Brand::where('id_user', Auth::id())->get();
+        if ($isCustomer) {
+            $brand = Brand::where('id_user', $user->id)->get();
+            $customers = collect([$user]);
+            $allBrands = $brand;
+        } else {
+            $customers = User::whereHas('roles', function($q) {
+                $q->where('role_name', 'Customer');
+            })->orderBy('name', 'asc')->get();
+
+            $brand = Brand::where('id_user', $user->id)->get();
+            $allBrands = Brand::all();
+        }
+
         $product = Product::all();
-
         $orders = Order::all();
         
-        return view('ordering.create-order', compact('brand', 'product', 'orders'));
+        return view('ordering.create-order', compact('brand', 'product', 'orders', 'customers', 'allBrands', 'isCustomer'));
     }
 
     function filterSelesai() {
@@ -62,12 +75,21 @@ class OrderController extends Controller
     }
 
     function store(Request $request) {
-        $now = Carbon::now();
-        $nowDays = $now->format('dmY');
+        $request->validate([
+            'nomor_po' => 'required',
+            'id_instansi' => 'required|array|min:1',
+            'product_id' => 'required|array|min:1',
+            'quantity' => 'required|array|min:1',
+        ]);
+
+        $slug = Str::slug($request->nomor_po);
+        if (Invoice::where('slug', $slug)->exists()) {
+            $slug .= '-' . Str::random(5);
+        }
 
         $dataInvoice['nomor_invoice'] = $request->nomor_po;
-        $dataInvoice['slug'] = Str::slug($request->nomor_po);
-        $dataInvoice['total_harga'] = $request->input('datatotalsemuaharga') ;
+        $dataInvoice['slug'] = $slug;
+        $dataInvoice['total_harga'] = $request->input('datatotalsemuaharga') ?? 0;
 
         $invoice = Invoice::create($dataInvoice);
 
@@ -78,20 +100,22 @@ class OrderController extends Controller
         $catatan = $request->input('catatan');
 
         $data = [];
-        foreach ($id_instansi as $key => $id_instansi) {
-            $data[] = [
-                'id_user' => $id_instansi,
-                'invoice_id' => $invoice->id,
-                'product_id' => $product_id[$key],
-                'quantity' => $quantity[$key],
-                'total_harga' => $total_harga[$key],
-                'catatan' => $catatan[$key],
-                'created_at' => Carbon::now(),
-            ];
-        }    
-        Order::insert($data);
+        if ($id_instansi && is_array($id_instansi)) {
+            foreach ($id_instansi as $key => $instansiId) {
+                $data[] = [
+                    'id_user' => $instansiId,
+                    'invoice_id' => $invoice->id,
+                    'product_id' => $product_id[$key] ?? null,
+                    'quantity' => $quantity[$key] ?? 0,
+                    'total_harga' => $total_harga[$key] ?? 0,
+                    'catatan' => $catatan[$key] ?? null,
+                    'created_at' => Carbon::now(),
+                ];
+            }    
+            Order::insert($data);
+        }
 
-        return redirect('/view-order')->with('success', 'berhasil');
+        return redirect('/view-order')->with('success', 'Purchase Order berhasil dibuat.');
     }
 
     function detail($slug) {

@@ -374,7 +374,7 @@ Route::get('/archive', 'ArchiveController@index');
 Route::get('/laporan-pesanan/{slug}', 'LaporanController@view');
 Route::PUT('/confirm-laporan/{id}', 'LaporanController@confirm');
 Route::get('/confirm-revisi/order/{slug}', 'LaporanController@confirmRevision');
-Route::put('/orders/{id}', 'LaporanController@updateConfirmation')->name('orders.update');Route::get('/test-products', function() { $product = \App\Product::limit(5)->get(); foreach ($product as $p) { $p->price = $p->getPriceForUser(1); } return $product; });
+Route::put('/orders/{id}', 'LaporanController@updateConfirmation')->name('orders.update');
 
 
 // uji-mikrobiologi

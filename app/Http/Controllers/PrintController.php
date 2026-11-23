@@ -182,6 +182,11 @@ class PrintController extends Controller
 
 
         if ($produksi) {
+            $statusKelengkapan = $produksi->cekKelengkapanProduksi();
+            if (!$statusKelengkapan['is_ready']) {
+                return redirect()->back()->with('error', 'Laporan produksi belum dapat dicetak karena data belum lengkap: ' . implode('; ', $statusKelengkapan['pending_reasons']));
+            }
+
             $produksi_sebelumnya = Produksi::where('tanggal_produksi', $produksi->tanggal_produksi)
                 ->where('batch_number', '<', $produksi->batch_number)
                 ->orderBy('batch_number', 'desc')

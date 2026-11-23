@@ -9,10 +9,11 @@
                     <div class="col-6 d-flex align-items-center">
                         <h6 class="mb-0">Informasi Pemesanan</h6>
                     </div>
-                    @if(auth()->user()->hasRole('Customer'))
+                    @if(auth()->user()->hasAnyRole(['Customer', 'Admin', 'Sales']))
                     <div class="col-6 text-end">
-                        <a class="btn bg-gradient-dark btn-sm mb-0" href="{{url('/buat-order')}}"><i
-                                class="material-icons text-sm">add</i>&nbsp;&nbsp;order produk</a>
+                        <a class="btn bg-gradient-dark btn-sm mb-0 shadow-sm" href="{{url('/buat-order')}}">
+                            <i class="material-icons text-sm">add</i>&nbsp;&nbsp;Buat Order / PO
+                        </a>
                     </div>
                     @endif
                 </div>
