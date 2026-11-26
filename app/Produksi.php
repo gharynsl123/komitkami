@@ -91,13 +91,124 @@ class Produksi extends Model
     }
 
     /**
+     * Memeriksa status batch penimbangan bahan baku berdasarkan proses permintaan material:
+     * - 'needs_update': Permintaan sudah diproses (batch number dari stock out sudah tersedia),
+     *                   tetapi data penimbangan di database belum di-update (masih null/'-'/kosong).
+     *                   => Tombol Hasil TIDAK MUNCUL, keterangan: "update batch number terlebih dahulu"
+     * - 'permintaan_belum_diproses': Item penimbangan belum ada batch dari permintaan material
+     *                                (permintaan belum diproses oleh gudang/inventory).
+     *                                => Tombol Hasil TETAP MUNCUL, keterangan: "permintaan belum di proses"
+     * - 'ready': Semua batch penimbangan sudah sinkron / terisi dengan benar (atau tidak ada formula bahan baku).
+     *            => Tombol Hasil MUNCUL normal tanpa keterangan tambahan.
+     */
+    public function cekStatusBatchPenimbangan()
+    {
+        if ($this->is_custom_formula == 1 || !$this->formula_bahan_baku_id) {
+            return [
+                'status'  => 'ready',
+                'message' => null,
+            ];
+        }
+
+        $masterBaku = $this->relationLoaded('bahanBaku') && $this->bahanBaku && $this->bahanBaku->relationLoaded('bahanBaku')
+            ? $this->bahanBaku->bahanBaku
+            : FormulaBahanBaku::where('formula_id', $this->formula_bahan_baku_id)->get();
+
+        if ($masterBaku->isEmpty()) {
+            return [
+                'status'  => 'ready',
+                'message' => null,
+            ];
+        }
+
+        // Ambil data MaterialProduksi (permintaan material) terkait produksi ini
+        $materialProduksi = $this->relationLoaded('materialProduksi')
+            ? $this->materialProduksi
+            : MaterialProduksi::where('produksi_id', $this->id)->get();
+
+        // Jika tidak ada permintaan material sama sekali untuk produksi ini, anggap ready
+        if ($materialProduksi->isEmpty()) {
+            return [
+                'status'  => 'ready',
+                'message' => null,
+            ];
+        }
+
+        // Ambil stockOuts dari permintaan material terkait produksi ini
+        $stockOuts = $materialProduksi->flatMap(function ($mp) {
+            return $mp->relationLoaded('stockOuts') ? $mp->stockOuts : $mp->stockOuts()->with('stockIn')->get();
+        });
+
+        $stockOutByInventory = $stockOuts->groupBy('inventory_id');
+
+        $penimbanganChecks = $this->relationLoaded('checkPenimbangan')
+            ? $this->checkPenimbangan
+            : PenimbanganBahanBaku::where('produksi_id', $this->id)->get();
+
+        $hasNeedsUpdate = false;
+        $hasBelumDiproses = false;
+
+        foreach ($masterBaku as $formula) {
+
+            $permintaan = $materialProduksi->firstWhere('formula_bahan_baku_id', $formula->id)
+                ?? $materialProduksi->firstWhere('inventory_id', $formula->inventory_id);
+
+            $batches = $stockOutByInventory[$formula->inventory_id] ?? collect();
+            $latestBatch = $batches->map(function ($so) {
+                return optional($so->stockIn)->nomor_batch;
+            })->filter()->unique()->implode(', ');
+
+            $latestBatchNormalized = empty($latestBatch) ? null : $latestBatch;
+
+            $checkItem = $penimbanganChecks->firstWhere('formula_bahan_baku_id', $formula->id);
+            $currentBatch = $checkItem ? $checkItem->no_batch : null;
+            $currentBatchEmpty = self::isValueEmptyOrHyphen($currentBatch);
+
+            $isDiproses = ($permintaan && $permintaan->persetujuan === 'done') || $batches->isNotEmpty();
+
+            if (!is_null($latestBatchNormalized) && $currentBatchEmpty) {
+                $hasNeedsUpdate = true;
+                break; // Prioritas utama: jika ada item yang butuh update, status langsung needs_update
+            }
+
+            if (!$isDiproses && $currentBatchEmpty) {
+                $hasBelumDiproses = true;
+            }
+        }
+
+        if ($hasNeedsUpdate) {
+            return [
+                'status'  => 'needs_update',
+                'message' => 'update batch number terlebih dahulu',
+            ];
+        }
+
+        if ($hasBelumDiproses) {
+            return [
+                'status'  => 'permintaan_belum_diproses',
+                'message' => 'permintaan belum di proses',
+            ];
+        }
+
+        return [
+            'status'  => 'ready',
+            'message' => null,
+        ];
+    }
+
+    /**
      * Memeriksa kelengkapan produksi untuk tombol print Hasil Produksi:
      * 1. Quality Control:
      *    - Item apa pun yang nilai standarnya adalah '-' (atau kosong), maka nilai real boleh '-' atau kosong.
      *    - Jika nilai standarnya selain '-' (ada nilai standarnya), maka nilai real harus ada isinya (bukan '-' dan bukan kosong).
      * 2. Penimbangan Bahan Baku:
-     *    - Hasil timbang dan no batch boleh bernilai '-'.
-     *    - Cukup memastikan data penimbangan sudah ada tercatat.
+     *    - Mengikuti sifat batch number:
+     *      - Jika ada batch yang sudah diproses dari permintaan tapi form penimbangan belum diupdate:
+     *        => can_print = false, keterangan: "update batch number terlebih dahulu"
+     *      - Jika belum ada batch (permintaan belum diproses):
+     *        => can_print = true, keterangan: "permintaan belum di proses"
+     *      - Jika sudah sinkron:
+     *        => can_print = true, tanpa keterangan
      */
     public function cekKelengkapanProduksi()
     {
@@ -146,33 +257,26 @@ class Produksi extends Model
             }
         }
 
-        // 2. PENIMBANGAN BAHAN BAKU
-        // Sifat yang benar: hasil timbang dan no batch boleh bernilai '-'
-        $penimbanganValid = true;
-        if ($this->is_custom_formula != 1 && $this->formula_bahan_baku_id) {
-            $masterBaku = $this->relationLoaded('bahanBaku') && $this->bahanBaku && $this->bahanBaku->relationLoaded('bahanBaku')
-                ? $this->bahanBaku->bahanBaku
-                : FormulaBahanBaku::where('formula_id', $this->formula_bahan_baku_id)->get();
+        // 2. STATUS BATCH PENIMBANGAN BAHAN BAKU
+        $batchCheck = $this->cekStatusBatchPenimbangan();
+        $batchStatus = $batchCheck['status']; // 'ready', 'needs_update', 'permintaan_belum_diproses'
+        $batchMessage = $batchCheck['message'];
 
-            if ($masterBaku->isNotEmpty()) {
-                $penimbanganChecks = $this->relationLoaded('checkPenimbangan')
-                    ? $this->checkPenimbangan
-                    : PenimbanganBahanBaku::where('produksi_id', $this->id)->get();
-
-                // Cukup pastikan penimbangan sudah ada row datanya (hasil timbang dan no batch boleh bernilai '-')
-                if ($penimbanganChecks->isEmpty()) {
-                    $penimbanganValid = false;
-                    $reasons[] = 'Penimbangan Bahan Baku belum diisi';
-                }
-            }
+        if ($batchStatus === 'needs_update') {
+            $reasons[] = 'update batch number terlebih dahulu';
         }
 
-        $isReady = $qcValid && $penimbanganValid;
+        // Syarat print:
+        // - QC harus valid
+        // - Batch status BUKAN 'needs_update' (boleh 'ready' atau 'permintaan_belum_diproses')
+        $canPrint = $qcValid && ($batchStatus !== 'needs_update');
 
         return [
-            'is_ready'          => $isReady,
+            'can_print'         => $canPrint,
+            'is_ready'          => $canPrint, // Kompatibilitas dengan kode sebelumnya
             'qc_valid'          => $qcValid,
-            'penimbangan_valid' => $penimbanganValid,
+            'batch_status'      => $batchStatus,
+            'batch_message'     => $batchMessage,
             'pending_reasons'   => $reasons,
         ];
     }

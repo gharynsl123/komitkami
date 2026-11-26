@@ -143,7 +143,8 @@ class RuangProduksiController extends Controller
     public function showRiwayatProduksi() {
         $tikets = Produksi::whereNotIn('status', ['pending', 'confirm'])->with([
             'product', 'bahanBaku.qualityControl', 'bahanBaku.bahanBaku', 'bahanKemas',
-            'invoice', 'produkJadi', 'checkQualityControl', 'checkPenimbangan'
+            'invoice', 'produkJadi', 'checkQualityControl', 'checkPenimbangan',
+            'materialProduksi.stockOuts.stockIn'
         ])
         ->get()
         ->groupBy(function ($item) {

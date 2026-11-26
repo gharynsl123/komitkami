@@ -5,29 +5,35 @@
     .table-riwayat {
         border-collapse: collapse !important;
         width: 100% !important;
-        border: 1px solid #dee2e6 !important;
+        border: 1.5px solid #7b8a97 !important;
     }
     .table-riwayat thead th {
-        background-color: #f8f9fa;
-        color: #495057;
-        font-size: 0.72rem;
+        background-color: #eaedf1;
+        color: #1a202c;
+        font-size: 0.8125rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.5px;
-        border: 1px solid #dee2e6 !important;
-        padding: 11px 12px !important;
+        border: 1.5px solid #7b8a97 !important;
+        padding: 12px 14px !important;
         white-space: nowrap;
         vertical-align: middle;
     }
     .table-riwayat tbody td {
-        padding: 10px 12px !important;
-        border: 1px solid #dee2e6 !important;
-        font-size: 0.8125rem;
+        padding: 11px 14px !important;
+        border: 1px solid #7b8a97 !important;
+        font-size: 0.875rem;
         vertical-align: middle;
-        color: #344767;
+        color: #1a202c;
     }
     .table-riwayat tbody tr:hover {
-        background-color: #f8faff;
+        background-color: #f4f7fb;
+    }
+    .produk-nama-text {
+        font-size: 0.9375rem;
+        font-weight: 700;
+        color: #1a202c;
+        line-height: 1.35;
     }
     .badge-formula-pill {
         display: inline-flex;
@@ -35,17 +41,17 @@
         gap: 4px;
         white-space: normal !important;
         text-align: left;
-        line-height: 1.35;
-        font-size: 11px;
-        padding: 3px 8px;
+        line-height: 1.4;
+        font-size: 12px;
+        padding: 4px 9px;
         border-radius: 6px;
-        max-width: 320px;
+        max-width: 340px;
         word-break: break-word;
     }
     .badge-status-item {
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 600;
-        padding: 4px 8px;
+        padding: 5px 10px;
         border-radius: 6px;
         text-transform: capitalize;
     }
@@ -58,16 +64,17 @@
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        font-size: 0.8125rem;
-        color: #495057;
+        font-size: 0.875rem;
+        color: #344767;
         margin-bottom: 0;
+        font-weight: 600;
     }
     .dataTables_wrapper .dataTables_filter input {
-        border: 1px solid #d2d6da !important;
+        border: 1.5px solid #a0aec0 !important;
         border-radius: 6px !important;
-        padding: 6px 12px !important;
+        padding: 6px 14px !important;
         outline: none !important;
-        font-size: 0.8125rem !important;
+        font-size: 0.875rem !important;
         background-color: #fff;
     }
     .dataTables_wrapper .dataTables_filter input:focus {
@@ -76,7 +83,7 @@
     .dataTables_wrapper .dataTables_info,
     .dataTables_wrapper .dataTables_paginate {
         margin-top: 14px !important;
-        font-size: 0.8125rem;
+        font-size: 0.875rem;
     }
 </style>
 
@@ -121,26 +128,26 @@
                     <th style="width: 110px;" class="text-center">Hasil Aktual</th>
                     <th style="width: 80px;" class="text-center">Size</th>
                     <th style="width: 95px;" class="text-center">Status</th>
-                    <th style="width: 150px;" class="text-center">Aksi</th>
+                    <th style="min-width: 150px; max-width: 200px;" class="text-center">Aksi</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($tikets as $item)
                 <tr>
                     {{-- Tanggal Produksi --}}
-                    <td class="text-center font-weight-bold" style="white-space: nowrap;">
+                    <td class="text-center font-weight-bold" style="white-space: nowrap; font-size: 0.875rem;">
                         {{ $item->tanggal_produksi->format('d-m-Y') }}
                     </td>
 
                     {{-- Nama Produk & Formula (Wrap Aman Anti-Overflow) --}}
                     <td>
-                        <div class="font-weight-bold text-dark text-sm mb-1">
+                        <div class="produk-nama-text mb-1">
                             {{ $item->product->name }}
                         </div>
                         @if($item->bahanBaku)
                             <div class="mt-1">
                                 <span class="badge-formula-pill bg-light border text-primary">
-                                    <i class="material-icons text-xxs" style="margin-top: 1px;">science</i>
+                                    <i class="material-icons text-xs" style="margin-top: 1px;">science</i>
                                     <span><strong>Formula:</strong> {{ $item->bahanBaku->nama_formula }}</span>
                                 </span>
                             </div>
@@ -148,7 +155,7 @@
                         @if($item->bahanKemas)
                             <div class="mt-1">
                                 <span class="badge-formula-pill bg-light border text-secondary">
-                                    <i class="material-icons text-xxs" style="margin-top: 1px;">inventory_2</i>
+                                    <i class="material-icons text-xs" style="margin-top: 1px;">inventory_2</i>
                                     <span><strong>Kemasan:</strong> {{ $item->bahanKemas->nama_formula }}</span>
                                 </span>
                             </div>
@@ -157,19 +164,19 @@
 
                     {{-- Batch Number --}}
                     <td class="text-center">
-                        <span class="badge bg-light text-dark border font-monospace px-2 py-1 font-weight-bold" style="font-size: 11px;">
+                        <span class="badge bg-light text-dark border font-monospace px-2 py-1 font-weight-bold" style="font-size: 12.5px;">
                             {{ $item->batch_number }}
                         </span>
                     </td>
 
                     {{-- Hasil Produksi --}}
-                    <td class="text-center font-weight-bold text-dark">
+                    <td class="text-center font-weight-bold text-dark" style="font-size: 0.875rem;">
                         {{ $item->produkjadi->nilai_actual ?? '-' }}
                     </td>
 
                     {{-- Size --}}
-                    <td class="text-center">
-                        <span class="badge bg-light text-dark border" style="font-size: 11px;">
+                    <td class="text-center font-weight-bold text-dark" style="font-size: 0.875rem;">
+                        <span class="badge bg-light text-dark border" style="font-size: 12px;">
                             {{ $item->batch_size }}
                         </span>
                     </td>
@@ -193,17 +200,31 @@
 
                     {{-- Aksi --}}
                     <td class="text-center">
-                        <div class="d-flex align-items-center justify-content-center gap-1">
-                            <a href="{{url('/mulai-produksi', $item->batch_number)}}" class="btn btn-outline-primary btn-sm mb-0 px-2 py-1 text-xs" title="Lihat Detail">
-                                Detail
-                            </a>
+                        <div class="d-flex flex-column align-items-center justify-content-center gap-1">
+                            <div class="d-inline-flex align-items-center justify-content-center gap-1">
+                                <a href="{{url('/mulai-produksi', $item->batch_number)}}" class="btn btn-outline-primary btn-sm mb-0 px-2 py-1" style="font-size: 12px;" title="Lihat Detail">
+                                    Detail
+                                </a>
+                                @if(Auth::user()->hasAnyRole(['Admin', 'Supervisor', 'Production Manager']) && ($item->status == 'close' || $item->status == 'failed' || $item->status == 'done'))
+                                    @php
+                                        $kelengkapan = $item->cekKelengkapanProduksi();
+                                    @endphp
+                                    @if($kelengkapan['can_print'])
+                                        <a href="{{url('/print-laporan-produksi', $item->batch_number)}}" class="btn bg-gradient-success btn-sm mb-0 px-2 py-1" style="font-size: 12px;" title="Unduh Hasil Produksi">
+                                            <i class="material-icons text-xs align-middle">download</i> Hasil
+                                        </a>
+                                    @endif
+                                @endif
+                            </div>
+
                             @if(Auth::user()->hasAnyRole(['Admin', 'Supervisor', 'Production Manager']) && ($item->status == 'close' || $item->status == 'failed' || $item->status == 'done'))
-                                @php
-                                    $kelengkapan = $item->cekKelengkapanProduksi();
-                                @endphp
-                                @if($kelengkapan['is_ready'])
-                                    <a href="{{url('/print-laporan-produksi', $item->batch_number)}}" class="btn bg-gradient-success btn-sm mb-0 px-2 py-1 text-xs" title="Unduh Hasil Produksi">
-                                        <i class="material-icons text-xs align-middle">download</i> Hasil
+                                @if($kelengkapan['can_print'] && $kelengkapan['batch_status'] === 'permintaan_belum_diproses')
+                                    <span class="badge bg-light text-secondary border px-2 py-1" style="font-size: 10px; font-weight: 600; white-space: normal; line-height: 1.2; max-width: 180px;" title="Permintaan material belum diproses di inventory/gudang">
+                                        <i class="material-icons text-xxs align-middle me-0.5">info</i> permintaan belum di proses
+                                    </span>
+                                @elseif(!$kelengkapan['can_print'] && $kelengkapan['batch_status'] === 'needs_update')
+                                    <a href="{{url('/mulai-produksi', $item->batch_number)}}" class="badge bg-gradient-warning text-white px-2 py-1" style="font-size: 10.5px; text-decoration: none; white-space: normal; line-height: 1.2; max-width: 180px;" title="Tekan untuk ubah data dan simpan kembali penimbangan">
+                                        <i class="material-icons text-xxs align-middle me-0.5">warning</i> update batch number terlebih dahulu
                                     </a>
                                 @endif
                             @endif
