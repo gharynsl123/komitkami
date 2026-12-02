@@ -61,7 +61,7 @@
                             <label for="customer_refrence" class="form-label text-muted small">Customer Reference
                                 (Opsional)</label>
                             <input type="text" class="form-control border px-3" name="customer_refrence"
-                                id="customer_refrence" value="{{ old('customer_reference') }}"
+                                id="customer_refrence" value="{{ old('customer_refrence') }}"
                                 placeholder="Contoh: PO-001 - SJ-002">
                         </div>
 

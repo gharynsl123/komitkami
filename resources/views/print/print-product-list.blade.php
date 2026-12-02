@@ -13,8 +13,8 @@
         }
 
         @page {
-            size: A4 landscape;
-            margin: 15px;
+            size: A4 portrait;
+            margin: 20px;
         }
 
         body {
@@ -35,7 +35,7 @@
         }
 
         .logo {
-            width: 260px;
+            width: 200px;
         }
 
         .title {
@@ -86,10 +86,29 @@
 
     <!-- ===== HEADER ===== -->
     <div class="pdf-header">
-        <img src="{{ public_asset('images/KING-DATAR.png') }}" class="logo">
-
-        <div class="title">FORM LIST KODE PRODUK</div>
-        <div class="doc-number">NOMOR DOKUMEN : KIG-QA-F-01-03-00</div>
+        <table>
+            <tr>
+                <td rowspan="2" style="width: 30%;">
+                    <img src="{{ public_asset('images/KING-DATAR.png') }}" class="logo">
+                    <p>PT KOMITKAMI INTINUSA GEMILANG</p>
+                </td>
+                <td colspan="5" style="width: 70%;">
+                    <div class="title">FORM LIST KODE PRODUK</div>
+                </td>
+            </tr>
+            <tr>
+                <td style="text-align:center !importat;">Nomor Dokument :<br> KIG-QA-F-01-03</td>
+                <td style="text-align:center !importat;">Tanggal Disetujui :<br> 23 November 2026</td>
+                <td style="text-align:center !importat;">Tanggal Berlaku :<br> 1 Desember 2026</td>
+                <td style="text-align:center !importat;">Rev : <br> 1</td>
+                <td style="text-align:center !importat;">Hal : <br> 1 dari page count</td>
+            </tr>
+            <tr>
+                <td>Disusun Oleh : <br> <img src="{{ public_path('images/yuni.png') }}" style="width:100px" alt="Signature Image"> <br><br> <br> Nama : Wahyuni Raufiani <br>Jabatan : Pengendali Dokumen </td>
+                <td colspan="2">Diperiksa Oleh : <br> <img src="{{ public_path('images/meti.png') }}" style="width:100px" alt="Signature Image"> <br> <br> <br> Nama : Meti Rahmawati, S.E <br> Jabatan : MR</td>
+                <td colspan="3">Disetujui Oleh : <br> <img src="{{ public_path('images/dedi.png') }}" style="width:100px" alt="Signature Image"> <br><br><br> Nama : Dedy Maryadi, S.Kom<br> Jabatan : Direktur</td>
+            </tr>
+        </table>
     </div>
 
     <!-- ===== CONTENT ===== -->
@@ -99,12 +118,11 @@
                 <table>
                     <thead>
                         <tr>
-                            <th style="width:35px;">No</th>
+                            <th style="width:30px;">No</th>
                             <th>Customer</th>
                             <th>Nama Barang</th>
-                            <th>Ukuran Produk</th>
+                            <th>Ukuran<br>Produk</th>
                             <th>Kode Produk</th>
-                            <th>Stok</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -115,15 +133,12 @@
                                 <td>{{ $product->name }}</td>
                                 <td>{{ $product->ukuran ?? '' }}</td>
                                 <td>{{ $product->code ?? '-' }}</td>
-                                <td>{{ $product->stock_tersedia }}</td>
-
                             </tr>
                         @endforeach
 
                         {{-- dummy row biar full 1 halaman --}}
-                        @for ($j = count($chunk); $j < 27; $j++)
+                        @for ($j = count($chunk); $j < 40; $j++)
                             <tr>
-                                <td>&nbsp;</td>
                                 <td>&nbsp;</td>
                                 <td>&nbsp;</td>
                                 <td>&nbsp;</td>
@@ -135,8 +150,7 @@
                 </table>
             </div>
         @endforeach
+        <p class="footer" style="font-style: italic; text-align:center;">Dokumen ini bersifat Terbatas untuk Internal Karyawan PT. Komitkami Intinusa Gemilang</p>
     </div>
-
 </body>
-
 </html>

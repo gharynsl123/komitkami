@@ -680,7 +680,7 @@ class PrintController extends Controller
             'chunks' => $chunks
         ]);
 
-        return $pdf->setPaper('A4', 'landscape')->stream('Daftar Produk.pdf', [
+        return $pdf->setPaper('A4')->stream('Daftar Produk.pdf', [
             'Content-Type' => 'application/pdf'
         ]);
     }

@@ -16,6 +16,7 @@ return new class extends Migration
             $table->string('no_invoice')->unique();
             $table->decimal('total_harga', 15, 2)->default(0);
             $table->enum('status', ['un-paid', 'paid'])->default('un-paid');
+            $table->string('customer_refrence')->nullable();
             $table->string('note')->nullable();
 
             $table->unsignedBigInteger('delivery_id')->unsigned();

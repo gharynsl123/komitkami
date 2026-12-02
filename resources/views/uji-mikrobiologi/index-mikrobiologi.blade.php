@@ -94,7 +94,6 @@
 </div>
 
 <div class="tab-content" id="pills-tabContent">
-
     {{-- ====================================================== --}}
     {{-- TAB 1: DATA PRODUKSI                                    --}}
     {{-- ====================================================== --}}
@@ -450,38 +449,110 @@
 <script>
 $(document).ready(function () {
 
+    // Helper custom order plugin untuk mengutamakan kecocokan Batch Number
+    $.fn.dataTable.ext.order['batch-relevance-produksi'] = function (settings, col) {
+        var searchVal = (settings.oPreviousSearch.sSearch || '').toLowerCase().trim();
+        return this.api().column(col, { order: 'index' }).nodes().map(function (td, i) {
+            if (!searchVal) return '1';
+            var batch = $(td).text().toLowerCase().trim();
+            if (batch === searchVal) return '4';               // Cocok persis (Prioritas 1)
+            if (batch.startsWith(searchVal)) return '3';        // Diawali kata kunci (Prioritas 2)
+            if (batch.indexOf(searchVal) !== -1) return '2';    // Mengandung kata kunci (Prioritas 3)
+            return '1';                                         // Cocok di kolom lain (Produk, Tanggal, dll)
+        });
+    };
+
+    $.fn.dataTable.ext.order['batch-relevance-manual'] = function (settings, col) {
+        var searchVal = (settings.oPreviousSearch.sSearch || '').toLowerCase().trim();
+        return this.api().column(col, { order: 'index' }).nodes().map(function (td, i) {
+            if (!searchVal) return '1';
+            var batch = $(td).text().toLowerCase().trim();
+            if (batch === searchVal) return '4';
+            if (batch.startsWith(searchVal)) return '3';
+            if (batch.indexOf(searchVal) !== -1) return '2';
+            return '1';
+        });
+    };
+
     // DataTable — Tab Produksi
-    $('#tableProduksi').DataTable({
+    var tableProduksi = $('#tableProduksi').DataTable({
         info        : true,
         ordering    : true,
-        lengthChange: true,
+        order       : [],
+        lengthChange: false,
         searching   : true,
-        pageLength  : 10,
+        columnDefs  : [
+            { targets: 0, searchable: false, orderable: false },       // Kolom "No." tidak dicari & tidak di-order
+            { targets: 1, orderDataType: 'batch-relevance-produksi' }, // Kolom "No. Batch" diutamakan
+            { targets: -1, searchable: false, orderable: false }      // Kolom Aksi tidak dicari & tidak di-order
+        ],
         language: {
-            search      : 'Cari:',
-            lengthMenu  : 'Tampilkan _MENU_ data',
-            info        : 'Menampilkan _START_–_END_ dari _TOTAL_ data',
-            infoEmpty   : 'Tidak ada data',
-            zeroRecords : 'Data tidak ditemukan',
-            paginate    : { previous: '‹', next: '›' }
+            search           : 'Cari:',
+            searchPlaceholder: 'Cari No. Batch, Produk...',
+            lengthMenu       : 'Tampilkan _MENU_ data',
+            info             : 'Menampilkan _START_–_END_ dari _TOTAL_ data',
+            infoEmpty        : 'Tidak ada data',
+            zeroRecords      : 'Data tidak ditemukan',
+            paginate         : { previous: '‹', next: '›' }
         }
     });
 
+    // Custom search handler: utamakan kecocokan No. Batch saat ada pencarian
+    $('#tableProduksi_filter input').off('keyup input cut paste').on('input', function () {
+        var val = $.trim(this.value);
+        if (val) {
+            tableProduksi.order([[1, 'desc'], [0, 'asc']]).search(val).draw();
+        } else {
+            tableProduksi.order([]).search('').draw();
+        }
+    });
+
+    // Perbarui penomoran baris "No." agar selalu sekuensial (1, 2, 3...) sesuai hasil pencarian/sorting
+    tableProduksi.on('draw.dt', function () {
+        var info = tableProduksi.page.info();
+        tableProduksi.column(0, { search: 'applied', order: 'applied', page: 'current' }).nodes().each(function (cell, i) {
+            cell.innerHTML = info.start + i + 1;
+        });
+    });
+
     // DataTable — Tab Manual
-    $('#tableManual').DataTable({
+    var tableManual = $('#tableManual').DataTable({
         info        : true,
         ordering    : true,
+        order       : [],
         lengthChange: true,
         searching   : true,
         pageLength  : 10,
+        columnDefs  : [
+            { targets: 0, searchable: false, orderable: false },     // Kolom "No." tidak dicari
+            { targets: 4, orderDataType: 'batch-relevance-manual' }, // Kolom "No. Batch" diutamakan
+            { targets: -1, searchable: false, orderable: false }    // Kolom Aksi tidak dicari
+        ],
         language: {
-            search      : 'Cari:',
-            lengthMenu  : 'Tampilkan _MENU_ data',
-            info        : 'Menampilkan _START_–_END_ dari _TOTAL_ data',
-            infoEmpty   : 'Tidak ada data',
-            zeroRecords : 'Data tidak ditemukan',
-            paginate    : { previous: '‹', next: '›' }
+            search           : 'Cari:',
+            searchPlaceholder: 'Cari No. Batch, Sampel...',
+            lengthMenu       : 'Tampilkan _MENU_ data',
+            info             : 'Menampilkan _START_–_END_ dari _TOTAL_ data',
+            infoEmpty        : 'Tidak ada data',
+            zeroRecords      : 'Data tidak ditemukan',
+            paginate         : { previous: '‹', next: '›' }
         }
+    });
+
+    $('#tableManual_filter input').off('keyup input cut paste').on('input', function () {
+        var val = $.trim(this.value);
+        if (val) {
+            tableManual.order([[4, 'desc'], [0, 'asc']]).search(val).draw();
+        } else {
+            tableManual.order([]).search('').draw();
+        }
+    });
+
+    tableManual.on('draw.dt', function () {
+        var info = tableManual.page.info();
+        tableManual.column(0, { search: 'applied', order: 'applied', page: 'current' }).nodes().each(function (cell, i) {
+            cell.innerHTML = info.start + i + 1;
+        });
     });
 
     // Re-init DataTable when switching tabs (fixes column width glitch)

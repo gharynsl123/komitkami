@@ -146,6 +146,16 @@ $(document).ready(function() {
 
         const select2Container = selectEl.next('.select2-container').find('.select2-selection');
 
+        if (needed === 0) {
+            if (selectedOptions.length === 0) {
+                statusBox.html('<small class="text-muted"><i class="material-icons-round align-middle" style="font-size: 14px;">info</i> Pengambilan 0 gram (Tanpa pengurangan stok)</small>');
+            } else {
+                statusBox.html('<small class="text-success fw-bold"><i class="material-icons-round align-middle" style="font-size: 14px;">check_circle</i> Pengambilan 0 gram (Tercatat batch tanpa pengurangan stok)</small>');
+            }
+            select2Container.css('border-color', '');
+            return { valid: true, needed: 0, available: totalAvailable };
+        }
+
         if (selectedOptions.length === 0) {
             statusBox.html('<small class="text-secondary"><i class="material-icons-round align-middle" style="font-size: 14px;">info</i> Silakan pilih batch pengambilan</small>');
             select2Container.css('border-color', '');

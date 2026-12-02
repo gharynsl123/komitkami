@@ -7,6 +7,9 @@ use App\HasilMikrobiologi;
 use App\Produksi;
 use App\QualityControl;
 use App\QualityControlCheck;
+use App\AcuanLaporanIpc;
+use App\PengujianProdukJadi;
+use App\ItemPpj;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class MikrobiologiController extends Controller
@@ -108,10 +111,23 @@ class MikrobiologiController extends Controller
 
                 $awalCfu = isset($item['awal_cfu_ml']) && $item['awal_cfu_ml'] !== '' ? $item['awal_cfu_ml'] : null;
                 $awalLog = isset($item['awal_log']) && $item['awal_log'] !== '' ? $item['awal_log'] : null;
+                if ($awalLog === null && $awalCfu !== null && (float) $awalCfu > 0) {
+                    $awalLog = round(log10((float) $awalCfu), 4);
+                }
                 $cleanCfu = isset($item['clean_cfu_ml']) && $item['clean_cfu_ml'] !== '' ? $item['clean_cfu_ml'] : null;
-                $cleanLog = isset($item['clean_log']) && $item['clean_log'] !== '' ? $item['clean_log'] : null;
+                $cleanLog = $this->resolveConditionLog(
+                    isset($item['clean_log']) && $item['clean_log'] !== '' ? $item['clean_log'] : null,
+                    $awalLog,
+                    $awalCfu,
+                    $cleanCfu
+                );
                 $dirtyCfu = isset($item['dirty_cfu_ml']) && $item['dirty_cfu_ml'] !== '' ? $item['dirty_cfu_ml'] : null;
-                $dirtyLog = isset($item['dirty_log']) && $item['dirty_log'] !== '' ? $item['dirty_log'] : null;
+                $dirtyLog = $this->resolveConditionLog(
+                    isset($item['dirty_log']) && $item['dirty_log'] !== '' ? $item['dirty_log'] : null,
+                    $awalLog,
+                    $awalCfu,
+                    $dirtyCfu
+                );
                 $persenClean = isset($item['persen_clean']) && $item['persen_clean'] !== '' ? $item['persen_clean'] : null;
                 $persenDirty = isset($item['persen_dirty']) && $item['persen_dirty'] !== '' ? $item['persen_dirty'] : null;
 
@@ -149,10 +165,11 @@ class MikrobiologiController extends Controller
                 }
             }
 
-            // ─── Otomatis Update / Isi Data Pemeriksaan Quality Control ───
+            // ─── Otomatis Update / Isi Data Pemeriksaan Quality Control & Pengujian Produk Jadi (IPC) ───
             $this->syncQualityControl($produksi, $submittedLogs, $request->petugas);
+            $this->syncPengujianProdukJadi($produksi, $submittedLogs);
 
-            return redirect()->back()->with('success', 'Hasil uji mikroba dan data pemeriksaan quality control berhasil disimpan dan disinkronkan.');
+            return redirect()->back()->with('success', 'Hasil uji mikroba, data pemeriksaan quality control, dan pengujian produk jadi berhasil disimpan dan disinkronkan.');
         }
 
         // ─── Mode 2: Submit Laporan Manual Biasa (dari modal index) ───
@@ -237,10 +254,23 @@ class MikrobiologiController extends Controller
 
             $awalCfu = isset($item['awal_cfu_ml']) && $item['awal_cfu_ml'] !== '' ? $item['awal_cfu_ml'] : null;
             $awalLog = isset($item['awal_log']) && $item['awal_log'] !== '' ? $item['awal_log'] : null;
+            if ($awalLog === null && $awalCfu !== null && (float) $awalCfu > 0) {
+                $awalLog = round(log10((float) $awalCfu), 4);
+            }
             $cleanCfu = isset($item['clean_cfu_ml']) && $item['clean_cfu_ml'] !== '' ? $item['clean_cfu_ml'] : null;
-            $cleanLog = isset($item['clean_log']) && $item['clean_log'] !== '' ? $item['clean_log'] : null;
+            $cleanLog = $this->resolveConditionLog(
+                isset($item['clean_log']) && $item['clean_log'] !== '' ? $item['clean_log'] : null,
+                $awalLog,
+                $awalCfu,
+                $cleanCfu
+            );
             $dirtyCfu = isset($item['dirty_cfu_ml']) && $item['dirty_cfu_ml'] !== '' ? $item['dirty_cfu_ml'] : null;
-            $dirtyLog = isset($item['dirty_log']) && $item['dirty_log'] !== '' ? $item['dirty_log'] : null;
+            $dirtyLog = $this->resolveConditionLog(
+                isset($item['dirty_log']) && $item['dirty_log'] !== '' ? $item['dirty_log'] : null,
+                $awalLog,
+                $awalCfu,
+                $dirtyCfu
+            );
             $persenClean = isset($item['persen_clean']) && $item['persen_clean'] !== '' ? $item['persen_clean'] : null;
             $persenDirty = isset($item['persen_dirty']) && $item['persen_dirty'] !== '' ? $item['persen_dirty'] : null;
 
@@ -274,10 +304,11 @@ class MikrobiologiController extends Controller
             );
         }
 
-        // Sinkronkan ke data pemeriksaan Quality Control produksi
+        // Sinkronkan ke data pemeriksaan Quality Control dan Pengujian Produk Jadi (IPC)
         $this->syncQualityControl($produksi, $submittedLogs, $request->petugas);
+        $this->syncPengujianProdukJadi($produksi, $submittedLogs);
 
-        return redirect()->back()->with('success', 'Data hasil uji mikroba dan pemeriksaan Quality Control berhasil diperbarui dan disinkronkan.');
+        return redirect()->back()->with('success', 'Data hasil uji mikroba, pemeriksaan Quality Control, dan Pengujian Produk Jadi berhasil diperbarui dan disinkronkan.');
     }
 
     public function proses($batch_number) {
@@ -502,11 +533,175 @@ class MikrobiologiController extends Controller
     }
 
     /**
-     * Ekstrak estimasi koloni dan pangkat (10^x) dari nilai CFU tersimpan
-     * Contoh: 970000 => ['97', '4']
-     *         10     => ['1', '1']
-     *         4      => ['4', '0']
+     * Sinkronkan hasil uji mikroba ke tabel item_ppj (Pengujian Produk Jadi di Pengambilan Sample IPC)
      */
+    private function syncPengujianProdukJadi(Produksi $produksi, array $submittedLogs): void
+    {
+        $standarOrganisme = [
+            'candida' => [
+                'keywords' => ['C. albicans', 'albicans'],
+            ],
+            'staph' => [
+                'keywords' => ['S. Aureus', 'Aureus'],
+            ],
+            'ecoli' => [
+                'keywords' => ['E. Coli', 'Coli'],
+            ],
+        ];
+
+        // Pastikan record induk PengujianProdukJadi untuk tiket produksi ini sudah ada
+        $pengujianPJ = PengujianProdukJadi::firstOrCreate(
+            ['produksi_id' => $produksi->id],
+            [
+                'bagian'     => 'Quality Control',
+                'tanggal'    => $produksi->tanggal_produksi ?? now()->toDateString(),
+                'petugas_qc' => null,
+                'kesimpulan' => null,
+                'catatan'    => null,
+            ]
+        );
+
+        $formulaId = $produksi->formula_bahan_baku_id;
+        $acuanList = $formulaId
+            ? AcuanLaporanIpc::where('formula_id', $formulaId)
+                ->where('section_name', 'Pengujian Produk Jadi')
+                ->get()
+            : collect();
+
+        $existingPpj = ItemPpj::with('acuanLaporanIpc')
+            ->where('produksi_id', $produksi->id)
+            ->get();
+
+        if ($existingPpj->isNotEmpty()) {
+            foreach ($standarOrganisme as $key => $info) {
+                $nilai = !empty($submittedLogs[$key])
+                    ? number_format((float)$submittedLogs[$key], 2, ',', '.') . ' Log'
+                    : '-';
+
+                $item = $existingPpj->first(function ($p) use ($info) {
+                    $param = $p->acuanLaporanIpc->pemeriksaan ?? '';
+                    foreach ($info['keywords'] as $kw) {
+                        if (stripos($param, $kw) !== false) {
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+
+                if ($item) {
+                    $item->update([
+                        'hasil' => $nilai,
+                    ]);
+                } else {
+                    // Cari acuan yang cocok jika belum ada row ItemPpj untuk mikroba ini
+                    $acuan = $acuanList->first(function ($a) use ($info) {
+                        foreach ($info['keywords'] as $kw) {
+                            if (stripos($a->pemeriksaan, $kw) !== false) {
+                                return true;
+                            }
+                        }
+                        return false;
+                    });
+
+                    if (!$acuan) {
+                        $acuan = AcuanLaporanIpc::where('section_name', 'Pengujian Produk Jadi')
+                            ->where(function ($q) use ($info) {
+                                foreach ($info['keywords'] as $kw) {
+                                    $q->orWhere('pemeriksaan', 'like', '%' . $kw . '%');
+                                }
+                            })->first();
+                    }
+
+                    if ($acuan) {
+                        ItemPpj::create([
+                            'produksi_id'              => $produksi->id,
+                            'acuan_laporan_ipc_id'     => $acuan->id,
+                            'pengujian_produk_jadi_id' => $pengujianPJ->id,
+                            'hasil'                    => $nilai,
+                        ]);
+                    }
+                }
+            }
+        } else {
+            // Belum ada data ItemPpj sama sekali untuk produksi ini
+            if ($acuanList->isNotEmpty()) {
+                foreach ($acuanList as $acuan) {
+                    $nilai = '-';
+                    foreach ($standarOrganisme as $key => $info) {
+                        $matched = false;
+                        foreach ($info['keywords'] as $kw) {
+                            if (stripos($acuan->pemeriksaan, $kw) !== false) {
+                                $matched = true;
+                                break;
+                            }
+                        }
+                        if ($matched) {
+                            if (!empty($submittedLogs[$key])) {
+                                $nilai = number_format((float)$submittedLogs[$key], 2, ',', '.') . ' Log';
+                            }
+                            break;
+                        }
+                    }
+
+                    ItemPpj::create([
+                        'produksi_id'              => $produksi->id,
+                        'acuan_laporan_ipc_id'     => $acuan->id,
+                        'pengujian_produk_jadi_id' => $pengujianPJ->id,
+                        'hasil'                    => $nilai,
+                    ]);
+                }
+            } else {
+                foreach ($standarOrganisme as $key => $info) {
+                    $acuan = AcuanLaporanIpc::where('section_name', 'Pengujian Produk Jadi')
+                        ->where(function ($q) use ($info) {
+                            foreach ($info['keywords'] as $kw) {
+                                $q->orWhere('pemeriksaan', 'like', '%' . $kw . '%');
+                            }
+                        })->first();
+
+                    if ($acuan) {
+                        $nilai = !empty($submittedLogs[$key])
+                            ? number_format((float)$submittedLogs[$key], 2, ',', '.') . ' Log'
+                            : '-';
+
+                        ItemPpj::create([
+                            'produksi_id'              => $produksi->id,
+                            'acuan_laporan_ipc_id'     => $acuan->id,
+                            'pengujian_produk_jadi_id' => $pengujianPJ->id,
+                            'hasil'                    => $nilai,
+                        ]);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Pastikan nilai log clean/dirty adalah (Log Awal - Log10(CFU Kondisi)) jika belum terisi dari frontend.
+     */
+    private function resolveConditionLog($submittedConditionLog, $awalLog, $awalCfu, $conditionCfu)
+    {
+        if ($submittedConditionLog !== null && $submittedConditionLog !== '') {
+            return $submittedConditionLog;
+        }
+        if ($conditionCfu === null || (float) $conditionCfu <= 0) {
+            return null;
+        }
+
+        $effectiveAwalLog = null;
+        if ($awalLog !== null && $awalLog !== '') {
+            $effectiveAwalLog = (float) $awalLog;
+        } elseif ($awalCfu !== null && (float) $awalCfu > 0) {
+            $effectiveAwalLog = log10((float) $awalCfu);
+        }
+
+        if ($effectiveAwalLog === null) {
+            return null;
+        }
+
+        return round($effectiveAwalLog - log10((float) $conditionCfu), 4);
+    }
+
     public static function extractKoloniPangkat($cfu): array
     {
         if ($cfu === null || $cfu === '' || !is_numeric($cfu) || $cfu < 0) {

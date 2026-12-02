@@ -285,19 +285,19 @@
                     {{-- Rumus statis standar --}}
                     <div class="bg-white rounded p-2 border mb-2 text-center text-xs" style="border-radius: 8px !important;">
                         <span class="text-muted">Rumus:</span>
-                        <strong class="text-dark ms-1">Jumlah Log Mikroba = Log<sub>10</sub>( Jumlah Mikroba )</strong>
+                        <strong class="text-dark ms-1" id="live_log_formula_text">Jumlah Log Mikroba = Log<sub>10</sub>( Jumlah Mikroba )</strong>
                     </div>
 
                     {{-- Live Display calculation --}}
                     <div class="p-3 bg-white border border-primary text-center shadow-sm" style="border-radius: 12px;">
                         <div class="text-xs text-muted mb-1">Perhitungan Berjalan (Live):</div>
-                        <div class="h5 mb-1 font-weight-bolder text-dark">
+                        <div class="h5 mb-1 font-weight-bolder text-dark" id="live_log_expression">
                             Log ( <span class="text-info" id="live_log_cfu">0</span> )
                             =
                             <span class="text-primary" id="live_log_result">0.00</span>
                             <span class="text-xs font-weight-normal text-muted">Log</span>
                         </div>
-                        <small class="text-muted text-xxs d-block">
+                        <small class="text-muted text-xxs d-block" id="live_log_formula_desc">
                             *Logaritma basis 10 dihitung langsung dari hasil CFU/mL.
                         </small>
                     </div>
@@ -743,30 +743,33 @@ document.addEventListener('DOMContentLoaded', function () {
     const liveKoloni = document.getElementById('live_koloni');
     const livePangkat = document.getElementById('live_pangkat');
     const liveCfu = document.getElementById('live_cfu');
-    const liveLogCfu = document.getElementById('live_log_cfu');
-    const liveLogResult = document.getElementById('live_log_result');
+    const liveLogFormulaText = document.getElementById('live_log_formula_text');
+    const liveLogExpression = document.getElementById('live_log_expression');
+    const liveLogFormulaDesc = document.getElementById('live_log_formula_desc');
     const labelActiveTargetCfu = document.getElementById('labelActiveTargetCfu');
     const labelActiveTargetLog = document.getElementById('labelActiveTargetLog');
 
-    function updateLiveFormulaCard(label, koloniVal, pangkatVal, cfuVal, logVal) {
+    function updateLiveFormulaCard(label, koloniVal, pangkatVal, cfuVal, logVal, isReduction = false, awalLogVal = null) {
         labelActiveTargetCfu.textContent = label;
         labelActiveTargetLog.textContent = label;
 
         liveKoloni.textContent = (koloniVal !== '' && !isNaN(koloniVal)) ? koloniVal : '0';
         livePangkat.textContent = (pangkatVal !== '' && !isNaN(pangkatVal)) ? pangkatVal : '0';
 
-        if (cfuVal !== null) {
-            liveCfu.textContent = formatNumber(cfuVal);
-            liveLogCfu.textContent = formatNumber(cfuVal);
-        } else {
-            liveCfu.textContent = '0';
-            liveLogCfu.textContent = '0';
-        }
+        const cfuFormatted = cfuVal !== null ? formatNumber(cfuVal) : '0';
+        liveCfu.textContent = cfuFormatted;
 
-        if (logVal !== null) {
-            liveLogResult.textContent = logVal.toFixed(2);
+        const logFormatted = logVal !== null ? logVal.toFixed(4) : '0.0000';
+
+        if (isReduction) {
+            const awalFormatted = awalLogVal !== null ? awalLogVal.toFixed(4) : '0.0000';
+            liveLogFormulaText.innerHTML = 'Log (Clean/Dirty) = Log Awal &minus; Log<sub>10</sub>( Jumlah Mikroba )';
+            liveLogExpression.innerHTML = `<span class="text-dark">${awalFormatted}</span> &minus; Log ( <span class="text-info">${cfuFormatted}</span> ) = <span class="text-primary">${logFormatted}</span> <span class="text-xs font-weight-normal text-muted">Log</span>`;
+            liveLogFormulaDesc.textContent = '*Hasil Log Clean/Dirty diperoleh dari Log Suspensi Awal dikurangi Log₁₀ dari hasil CFU/mL kondisi terkait.';
         } else {
-            liveLogResult.textContent = '0.00';
+            liveLogFormulaText.innerHTML = 'Jumlah Log Mikroba = Log<sub>10</sub>( Jumlah Mikroba )';
+            liveLogExpression.innerHTML = `Log ( <span class="text-info">${cfuFormatted}</span> ) = <span class="text-primary">${logFormatted}</span> <span class="text-xs font-weight-normal text-muted">Log</span>`;
+            liveLogFormulaDesc.textContent = '*Logaritma basis 10 dihitung langsung dari hasil CFU/mL.';
         }
     }
 
@@ -799,10 +802,11 @@ document.addEventListener('DOMContentLoaded', function () {
             if (logOutput && !logOutput.dataset.manual) logOutput.value = '';
         }
 
-        // Nilai awal CFU efektif untuk perhitungan % terbunuh
+        // Nilai awal CFU & Log efektif untuk perhitungan % terbunuh & pengurangan Log Clean/Dirty
         const effectiveAwalCfu = suspCfu !== null ? suspCfu : (cfuOutput && cfuOutput.value ? parseFloat(cfuOutput.value) : null);
+        const effectiveAwalLog = suspLog !== null ? suspLog : (logOutput && logOutput.value !== '' ? parseFloat(logOutput.value) : null);
 
-        // 2. Clean Condition
+        // 2. Clean Condition (Log Clean = Log Awal - Log10(Clean CFU))
         const cleanKoloniInput = document.getElementById(`clean_koloni_${key}`);
         const cleanPangkatInput = document.getElementById(`clean_pangkat_${key}`);
         const cleanCfuInput = document.getElementById(`clean_cfu_${key}`);
@@ -812,18 +816,21 @@ document.addEventListener('DOMContentLoaded', function () {
         const cleanKoloni = cleanKoloniInput ? cleanKoloniInput.value : '';
         const cleanPangkat = cleanPangkatInput ? cleanPangkatInput.value : '';
         const cleanCfu = hitungCFU(cleanKoloni, cleanPangkat);
-        const cleanLog = hitungLog(cleanCfu);
+        const cleanRawLog = hitungLog(cleanCfu);
+        const cleanLog = (effectiveAwalLog !== null && cleanRawLog !== null) ? (effectiveAwalLog - cleanRawLog) : null;
         const cleanPersen = hitungPersen(effectiveAwalCfu, cleanCfu);
 
         if (cleanCfu !== null) {
             if (cleanCfuInput) cleanCfuInput.value = cleanCfu;
             if (cleanLogInput) cleanLogInput.value = cleanLog !== null ? cleanLog.toFixed(4) : '';
-        }
-        if (cleanPersen !== null && cleanPersenInput) {
-            cleanPersenInput.value = cleanPersen.toFixed(2);
+            if (cleanPersenInput) cleanPersenInput.value = cleanPersen !== null ? cleanPersen.toFixed(2) : '';
+        } else {
+            if (cleanCfuInput) cleanCfuInput.value = '';
+            if (cleanLogInput) cleanLogInput.value = '';
+            if (cleanPersenInput) cleanPersenInput.value = '';
         }
 
-        // 3. Dirty Condition
+        // 3. Dirty Condition (Log Dirty = Log Awal - Log10(Dirty CFU))
         const dirtyKoloniInput = document.getElementById(`dirty_koloni_${key}`);
         const dirtyPangkatInput = document.getElementById(`dirty_pangkat_${key}`);
         const dirtyCfuInput = document.getElementById(`dirty_cfu_${key}`);
@@ -833,24 +840,27 @@ document.addEventListener('DOMContentLoaded', function () {
         const dirtyKoloni = dirtyKoloniInput ? dirtyKoloniInput.value : '';
         const dirtyPangkat = dirtyPangkatInput ? dirtyPangkatInput.value : '';
         const dirtyCfu = hitungCFU(dirtyKoloni, dirtyPangkat);
-        const dirtyLog = hitungLog(dirtyCfu);
+        const dirtyRawLog = hitungLog(dirtyCfu);
+        const dirtyLog = (effectiveAwalLog !== null && dirtyRawLog !== null) ? (effectiveAwalLog - dirtyRawLog) : null;
         const dirtyPersen = hitungPersen(effectiveAwalCfu, dirtyCfu);
 
         if (dirtyCfu !== null) {
             if (dirtyCfuInput) dirtyCfuInput.value = dirtyCfu;
             if (dirtyLogInput) dirtyLogInput.value = dirtyLog !== null ? dirtyLog.toFixed(4) : '';
-        }
-        if (dirtyPersen !== null && dirtyPersenInput) {
-            dirtyPersenInput.value = dirtyPersen.toFixed(2);
+            if (dirtyPersenInput) dirtyPersenInput.value = dirtyPersen !== null ? dirtyPersen.toFixed(2) : '';
+        } else {
+            if (dirtyCfuInput) dirtyCfuInput.value = '';
+            if (dirtyLogInput) dirtyLogInput.value = '';
+            if (dirtyPersenInput) dirtyPersenInput.value = '';
         }
 
         // Update Live Rumus Card
         if (activeCondition === 'clean') {
-            updateLiveFormulaCard(`${orgLabel} (Clean)`, cleanKoloni, cleanPangkat, cleanCfu, cleanLog);
+            updateLiveFormulaCard(`${orgLabel} (Clean)`, cleanKoloni, cleanPangkat, cleanCfu, cleanLog, true, effectiveAwalLog);
         } else if (activeCondition === 'dirty') {
-            updateLiveFormulaCard(`${orgLabel} (Dirty)`, dirtyKoloni, dirtyPangkat, dirtyCfu, dirtyLog);
+            updateLiveFormulaCard(`${orgLabel} (Dirty)`, dirtyKoloni, dirtyPangkat, dirtyCfu, dirtyLog, true, effectiveAwalLog);
         } else {
-            updateLiveFormulaCard(`${orgLabel} (Suspensi)`, suspKoloni, suspPangkat, suspCfu, suspLog);
+            updateLiveFormulaCard(`${orgLabel} (Suspensi)`, suspKoloni, suspPangkat, suspCfu, suspLog, false, null);
         }
     }
 

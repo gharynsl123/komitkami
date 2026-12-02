@@ -242,8 +242,8 @@ class RequestMaterialController extends Controller
                 $inventoryId = $inventoryIds[$index];
                 $inventory   = \App\Inventory::findOrFail($inventoryId);
 
-                if ($needed <= 0) {
-                    continue;
+                if ($needed < 0) {
+                    throw new \Exception("Jumlah penyerahan untuk '{$inventory->name}' tidak boleh bernilai negatif!");
                 }
 
                 $selectedBatchValues = $batchList[$index] ?? [];
@@ -269,6 +269,38 @@ class RequestMaterialController extends Controller
                     }
                 }
                 $selectedBatchIds = array_unique(array_filter($selectedBatchIds));
+
+                // Kasus 1: Pengambilan 0 (bahan baku tidak dipakai tapi tetap dicatat & status permintaan selesai)
+                if ($needed == 0) {
+                    if (!empty($selectedBatchIds)) {
+                        foreach ($selectedBatchIds as $sId) {
+                            StockOut::create([
+                                'permintaan_id'  => $permintaanId,
+                                'inventory_id'   => $inventoryId,
+                                'stock_in_id'    => $sId,
+                                'tanggal_keluar' => now(),
+                                'user_id'        => Auth::id(),
+                                'jumlah'         => 0,
+                                'keterangan'     => $keterangan,
+                            ]);
+                        }
+                    } else {
+                        StockOut::create([
+                            'permintaan_id'  => $permintaanId,
+                            'inventory_id'   => $inventoryId,
+                            'stock_in_id'    => null, // Tanpa batch spesifik
+                            'tanggal_keluar' => now(),
+                            'user_id'        => Auth::id(),
+                            'jumlah'         => 0,
+                            'keterangan'     => $keterangan,
+                        ]);
+                    }
+
+                    MaterialProduksi::where('id', $permintaanId)
+                        ->update(['persetujuan' => 'done', 'tanggal_di_proses' => now()->toDateString()]);
+
+                    continue;
+                }
 
                 if (empty($selectedBatchIds)) {
                     StockOut::create([

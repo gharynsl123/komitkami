@@ -465,7 +465,7 @@ class DeliveryController extends Controller
                     'status' => 'un-paid',
                     'tanggal_terbit' => $request->tanggal_terbit,
                     'note' => $request->note,
-                    'customer_refrence' => $request->customer_reference,
+                    'customer_refrence' => $request->customer_refrence,
                     'delivery_id' => null,
                     'invoice_id' => null,
                 ]);
@@ -502,7 +502,7 @@ class DeliveryController extends Controller
     public function editManualInvoice($id)
     {
         $invoice = DeliveryInvoices::with('manualItems')->findOrFail($id);
-        
+
         $customers = User::whereHas('roles', function($q){
             $q->where('role_name', 'Customer');
         })->get();
@@ -527,7 +527,7 @@ class DeliveryController extends Controller
             DB::transaction(function () use ($request, $id) {
                 $invoice = DeliveryInvoices::findOrFail($id);
                 $totalHarga = 0;
-                
+
                 foreach ($request->items as $item) {
                     $totalHarga += ($item['quantity'] * $item['price']);
                 }
@@ -537,7 +537,7 @@ class DeliveryController extends Controller
                     'tanggal_terbit' => $request->tanggal_terbit,
                     'status' => $request->status,
                     'note' => $request->note,
-                    'customer_refrence' => $request->customer_reference,
+                    'customer_refrence' => $request->customer_refrence,
                 ]);
                 // Delete all old items and re-create them
                 $invoice->manualItems()->delete();
