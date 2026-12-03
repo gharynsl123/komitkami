@@ -674,7 +674,7 @@ class PrintController extends Controller
             return $item;
         });
 
-        $chunks = $product->chunk(27);
+        $chunks = $product->chunk(45);
 
         $pdf = Pdf::loadView('print.print-product-list', [
             'chunks' => $chunks

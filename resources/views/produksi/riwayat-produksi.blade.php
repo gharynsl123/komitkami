@@ -202,10 +202,12 @@
                     <td class="text-center">
                         <div class="d-flex flex-column align-items-center justify-content-center gap-1">
                             <div class="d-inline-flex align-items-center justify-content-center gap-1">
-                                <a href="{{url('/mulai-produksi', $item->batch_number)}}" class="btn btn-outline-primary btn-sm mb-0 px-2 py-1" style="font-size: 12px;" title="Lihat Detail">
-                                    Detail
-                                </a>
-                                @if(Auth::user()->hasAnyRole(['Admin', 'Supervisor', 'Production Manager']) && ($item->status == 'close' || $item->status == 'failed' || $item->status == 'done'))
+                                @if (!Auth::user()->hasRole('Inventory Manager'))
+                                    <a href="{{url('/mulai-produksi', $item->batch_number)}}" class="btn btn-outline-primary btn-sm mb-0 px-2 py-1" style="font-size: 12px;" title="Lihat Detail">
+                                        Detail
+                                    </a>
+                                @endif
+                                @if(Auth::user()->hasAnyRole(['Admin', 'Supervisor', 'Production Manager', 'Inventory Manager']) && ($item->status == 'close' || $item->status == 'failed' || $item->status == 'done'))
                                     @php
                                         $kelengkapan = $item->cekKelengkapanProduksi();
                                     @endphp
@@ -217,14 +219,14 @@
                                 @endif
                             </div>
 
-                            @if(Auth::user()->hasAnyRole(['Admin', 'Supervisor', 'Production Manager']) && ($item->status == 'close' || $item->status == 'failed' || $item->status == 'done'))
-                                @if($kelengkapan['can_print'] && $kelengkapan['batch_status'] === 'permintaan_belum_diproses')
-                                    <span class="badge bg-light text-secondary border px-2 py-1" style="font-size: 10px; font-weight: 600; white-space: normal; line-height: 1.2; max-width: 180px;" title="Permintaan material belum diproses di inventory/gudang">
-                                        <i class="material-icons text-xxs align-middle me-0.5">info</i> permintaan belum di proses
+                            @if(Auth::user()->hasAnyRole(['Admin', 'Supervisor', 'Production Manager', 'Inventory Manager']) && ($item->status == 'close' || $item->status == 'failed' || $item->status == 'done'))
+                                @if($kelengkapan['badge_type'] === 'info')
+                                    <span class="badge bg-light text-secondary border px-2 py-1" style="font-size: 10px; font-weight: 600; white-space: normal; line-height: 1.25; max-width: 195px;" title="{{ $kelengkapan['badge_title'] }}">
+                                        <i class="material-icons text-xxs align-middle me-0.5">info</i> {{ $kelengkapan['badge_message'] }}
                                     </span>
-                                @elseif(!$kelengkapan['can_print'] && $kelengkapan['batch_status'] === 'needs_update')
-                                    <a href="{{url('/mulai-produksi', $item->batch_number)}}" class="badge bg-gradient-warning text-white px-2 py-1" style="font-size: 10.5px; text-decoration: none; white-space: normal; line-height: 1.2; max-width: 180px;" title="Tekan untuk ubah data dan simpan kembali penimbangan">
-                                        <i class="material-icons text-xxs align-middle me-0.5">warning</i> update batch number terlebih dahulu
+                                @elseif($kelengkapan['badge_type'] === 'warning')
+                                    <a href="{{url('/mulai-produksi', $item->batch_number)}}" class="badge bg-gradient-warning text-white px-2 py-1" style="font-size: 10.5px; text-decoration: none; white-space: normal; line-height: 1.25; max-width: 195px;" title="{{ $kelengkapan['badge_title'] }}">
+                                        <i class="material-icons text-xxs align-middle me-0.5">warning</i> {{ $kelengkapan['badge_message'] }}
                                     </a>
                                 @endif
                             @endif

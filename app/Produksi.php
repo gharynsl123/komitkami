@@ -271,12 +271,42 @@ class Produksi extends Model
         // - Batch status BUKAN 'needs_update' (boleh 'ready' atau 'permintaan_belum_diproses')
         $canPrint = $qcValid && ($batchStatus !== 'needs_update');
 
+        // Tentukan 1 badge status yang paling sesuai (menggabungkan kalimat bila ada 2 kondisi sekaligus)
+        $badgeType = 'none';
+        $badgeMessage = null;
+        $badgeTitle = null;
+
+        if (!$qcValid && $batchStatus === 'needs_update') {
+            $badgeType = 'warning';
+            $badgeMessage = 'update batch number & form qc belum di kerjakan';
+            $badgeTitle = 'Perbarui batch number penimbangan dan kerjakan form QC terlebih dahulu';
+        } elseif (!$qcValid && $batchStatus === 'permintaan_belum_diproses') {
+            $badgeType = 'warning';
+            $badgeMessage = 'form qc belum di kerjakan & permintaan belum di proses';
+            $badgeTitle = 'Kerjakan form QC terlebih dahulu (permintaan material belum diproses)';
+        } elseif (!$qcValid) {
+            $badgeType = 'warning';
+            $badgeMessage = 'form qc belum di kerjakan';
+            $badgeTitle = 'Kerjakan form Quality Control terlebih dahulu';
+        } elseif ($batchStatus === 'needs_update') {
+            $badgeType = 'warning';
+            $badgeMessage = 'update batch number terlebih dahulu';
+            $badgeTitle = 'Tekan untuk ubah data dan simpan kembali penimbangan';
+        } elseif ($batchStatus === 'permintaan_belum_diproses') {
+            $badgeType = 'info';
+            $badgeMessage = 'permintaan belum di proses';
+            $badgeTitle = 'Permintaan material belum diproses di inventory/gudang';
+        }
+
         return [
             'can_print'         => $canPrint,
             'is_ready'          => $canPrint, // Kompatibilitas dengan kode sebelumnya
             'qc_valid'          => $qcValid,
             'batch_status'      => $batchStatus,
             'batch_message'     => $batchMessage,
+            'badge_type'        => $badgeType,
+            'badge_message'     => $badgeMessage,
+            'badge_title'       => $badgeTitle,
             'pending_reasons'   => $reasons,
         ];
     }
