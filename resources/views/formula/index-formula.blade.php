@@ -100,8 +100,10 @@ table {
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h6 class="m-0">Formula Kemasan : {{ $formula->nama_formula ?: 'Nama template kosong' }}</h6>
                 <div>
+                    @if(Auth::user()->hasAnyRole('Admin', 'Production Manager'))
                     <a href="{{url('/edit-formula', $formula->id)}}" class="btn btn-sm btn-primary m-0">Edit</a>
                     <button type="button" class="btn btn-sm btn-danger m-0 ms-1" data-bs-toggle="modal" data-bs-target="#deleteFormulaModal" onclick="setDeleteFormulaId('{{ $formula->id }}')">Hapus</button>
+                    @endif
                 </div>
             </div>
             <div class="table-responsive">
@@ -132,12 +134,12 @@ table {
 document.getElementById('searchInput').addEventListener('keyup', function() {
     const searchTerm = this.value.toLowerCase();
     const cards = document.querySelectorAll('.card');
-    
+
     cards.forEach(card => {
         const templateName = card.querySelector('h6').textContent.toLowerCase();
         const tableRows = card.querySelectorAll('table tbody tr');
         let hasMatch = templateName.includes(searchTerm);
-        
+
         card.style.display = hasMatch ? '' : 'none';
     });
 });
@@ -161,7 +163,7 @@ function setDeleteFormulaId(id) {
                 @csrf
                 @method('DELETE')
                 <div class="modal-body">
-                    <small style="color: #344759; font-size: 12px;">Apakah Anda yakin ingin menghapus formula ini? Masukkan password Anda untuk melanjutkan.</small> 
+                    <small style="color: #344759; font-size: 12px;">Apakah Anda yakin ingin menghapus formula ini? Masukkan password Anda untuk melanjutkan.</small>
                     <div class="mb-3">
                         <label for="password" class="form-label">Password</label>
                         <input type="password" class="form-control border border-1 px-2 py-1" id="password" name="password" required>

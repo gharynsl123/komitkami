@@ -199,6 +199,7 @@ Route::get('/print-kartu-stok/{slug}', 'PrintController@kartuStok');
 Route::get('/print-kartu-stok-product/{name}', 'PrintController@kartuStokProduct');
 Route::get('/print-catatan-batch-produksi', 'PrintController@catatanBatchProduksi');
 Route::get('/print-stock-gudang', 'PrintController@printInventory');
+Route::get('/print-pemasok-terpilih', 'PrintController@printPemasokTerpilih');
 Route::get('/print-product', 'PrintController@printProduct');
 Route::get('/print-buku-penerimaan-barang', 'PrintController@bukuPenerimaanBarang');
 Route::get('/print-log-book-product', 'PrintController@logBookPengirimanBarang');
@@ -345,6 +346,14 @@ Route::put('/update-pengujian/{id}', 'PengecekanMaterialController@updatePenguji
 
 Route::post('/store-laporan-inspeksi', 'PengecekanMaterialController@storeLaporanInspeksi');
 Route::put('/update-laporan-inspeksi/{id}', 'PengecekanMaterialController@updateLaporanInspeksi');
+
+// Laporan Material Diluar Spesifikasi
+Route::get('/buat-laporan-material-non-spesifikasi', 'PengecekanMaterialController@createNonSpesifikasi');
+Route::get('/non-spesifikasi/material-info/{id}', 'PengecekanMaterialController@getMaterialInfoNonSpesifikasi')->name('nonspesifikasi.material-info');
+Route::post('/store-laporan-material-nonspesifikasi', 'PengecekanMaterialController@storeNonSpesifikasi');
+Route::get('/detail-laporan-non-spesifikasi/{id}', 'PengecekanMaterialController@detailNonSpesifikasi');
+Route::put('/update-laporan-material-nonspesifikasi/{id}', 'PengecekanMaterialController@updateNonSpesifikasi')->name('laporan-material-nonspesifikasi.update');
+Route::get('/laporan-material-nonspesifikiasi-print/{id}', 'PengecekanMaterialController@printNonSpesifikasi')->name('laporan-material-nonspesifikiasi.print');
 
 // Merek Route
 Route::get('/merek', 'MerekController@index');

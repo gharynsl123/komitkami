@@ -8,11 +8,13 @@ use App\PmPengambilanSampel;
 use App\PmInspeksiPenerimaan;
 use App\PmPengujian;
 use App\PmPengujianDetail;
+use Dompdf\Dompdf;
 use App\PmLaporanInspeksi;
 use App\PmLaporanInspeksiDetail;
 use App\PmManualReport;
 use App\SuplierMaterial;
 use App\Inventory;
+use App\LaporanMaterialNonSpesifikasi;
 use App\SpesifikasiUjiMaterial;
 use Illuminate\Support\Facades\Auth;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -26,9 +28,12 @@ class PengecekanMaterialController extends Controller
             ->where('kategori', 'incoming_material')
             ->get();
         $manualReports = PmManualReport::with('inventory')->get();
+
+        $laporanNonSpesifikasi = LaporanMaterialNonSpesifikasi::all();
+
         $inventory = Inventory::all();
         $supliers = SuplierMaterial::all();
-        return view('inventory.pengecekan-material.index-pengecekan', compact('barangMasuk', 'manualReports', 'inventory', 'supliers'));
+        return view('inventory.pengecekan-material.index-pengecekan', compact('barangMasuk', 'manualReports', 'inventory', 'supliers', 'laporanNonSpesifikasi'));
     }
 
     public function storeManual(Request $request) {
@@ -43,7 +48,7 @@ class PengecekanMaterialController extends Controller
 
     public function detail(Request $request, $id) {
         $type = $request->query('type', 'stock_in');
-        
+
         $stock_in = null;
         $manual_report = null;
         $inventory = null;
@@ -51,7 +56,7 @@ class PengecekanMaterialController extends Controller
         if ($type == 'manual') {
             $manual_report = PmManualReport::with('inventory.manufacturers', 'suplierMaterial')->findOrFail($id);
             $inventory = $manual_report->inventory;
-            
+
             $pengambilanSampel = PmPengambilanSampel::where('pm_manual_report_id', $id)->first();
             $inspeksiPenerimaan = PmInspeksiPenerimaan::where('pm_manual_report_id', $id)->first();
             $pengujian = PmPengujian::with('details')->where('pm_manual_report_id', $id)->first();
@@ -59,7 +64,7 @@ class PengecekanMaterialController extends Controller
         } else {
             $stock_in = StockIn::with('inventory.manufacturers', 'suplierMaterial')->findOrFail($id);
             $inventory = $stock_in->inventory;
-            
+
             $pengambilanSampel = PmPengambilanSampel::where('stock_in_id', $id)->first();
             $inspeksiPenerimaan = PmInspeksiPenerimaan::where('stock_in_id', $id)->first();
             $pengujian = PmPengujian::with('details')->where('stock_in_id', $id)->first();
@@ -85,7 +90,7 @@ class PengecekanMaterialController extends Controller
         } else {
             $spesifikasi = collect();
         }
-        
+
         $allSpesifikasi = SpesifikasiUjiMaterial::where('inventory_id', $inventory->id)->get();
         $supliers = SuplierMaterial::where('inventory_id', $inventory->id)->get();
 
@@ -93,7 +98,7 @@ class PengecekanMaterialController extends Controller
             'type', 'stock_in', 'manual_report', 'inventory', 'pengambilanSampel', 'inspeksiPenerimaan', 'pengujian', 'laporanInspeksi', 'spesifikasi', 'allSpesifikasi', 'manufacturer_id', 'supliers'
         ));
     }
-    // code update web
+
     public function printReport(Request $request, $id) {
         $type = $request->query('type', 'stock_in');
         $stock_in = null;
@@ -103,7 +108,7 @@ class PengecekanMaterialController extends Controller
         if ($type == 'manual') {
             $manual_report = PmManualReport::with('inventory.manufacturers', 'suplierMaterial')->findOrFail($id);
             $inventory = $manual_report->inventory;
-            
+
             $pengambilanSampel = PmPengambilanSampel::where('pm_manual_report_id', $id)->first();
             $inspeksiPenerimaan = PmInspeksiPenerimaan::where('pm_manual_report_id', $id)->first();
             $pengujian = PmPengujian::with('details')->where('pm_manual_report_id', $id)->first();
@@ -111,7 +116,7 @@ class PengecekanMaterialController extends Controller
         } else {
             $stock_in = StockIn::with('inventory.manufacturers', 'suplierMaterial')->findOrFail($id);
             $inventory = $stock_in->inventory;
-            
+
             $pengambilanSampel = PmPengambilanSampel::where('stock_in_id', $id)->first();
             $inspeksiPenerimaan = PmInspeksiPenerimaan::where('stock_in_id', $id)->first();
             $pengujian = PmPengujian::with('details')->where('stock_in_id', $id)->first();
@@ -136,7 +141,7 @@ class PengecekanMaterialController extends Controller
                 ->where('manufacturer_id', $manufacturer_id)
                 ->get();
         }
-        
+
         $batch = $type == 'manual' ? ($manual_report->nomor_batch ?? 'Manual') : $stock_in->nomor_batch;
         $fileName = 'Laporan_Pengecekan_Material' . $batch . '.pdf';
 
@@ -174,7 +179,7 @@ class PengecekanMaterialController extends Controller
                 'expired_date' => Carbon::parse($request->expired_date)->format('Y-m-d'),
             ]);
         }
-        
+
         if ($request->filled('stock_in_id') && $request->type == 'stock_in') {
             $stockIn = StockIn::find($request->stock_in_id);
             $stockInUpdated = false;
@@ -190,7 +195,7 @@ class PengecekanMaterialController extends Controller
                 $stockIn->save();
             }
         }
-        
+
         $data = $request->except(['_token', '_method', 'type', 'suplier_material_id']);
         $data['doc_coa'] = $request->has('doc_coa') ? 1 : 0;
         $data['doc_msds'] = $request->has('doc_msds') ? 1 : 0;
@@ -206,7 +211,7 @@ class PengecekanMaterialController extends Controller
                 'expired_date' => Carbon::parse($request->expired_date)->format('Y-m-d'),
             ]);
         }
-        
+
         if ($request->filled('stock_in_id') && $request->type == 'stock_in') {
             $stockIn = StockIn::find($request->stock_in_id);
             if ($stockIn && $request->filled('manufacturer_id') && $stockIn->produsen_id != $request->manufacturer_id) {
@@ -218,7 +223,7 @@ class PengecekanMaterialController extends Controller
         $dataUpdate['doc_coa'] = $request->has('doc_coa') ? 1 : 0;
         $dataUpdate['doc_msds'] = $request->has('doc_msds') ? 1 : 0;
         $dataUpdate['doc_halal'] = $request->has('doc_halal') ? 1 : 0;
-        
+
         $data->update($dataUpdate);
         return back()->with('success', 'Data Pengambilan Sampel berhasil diupdate.');
     }
@@ -228,7 +233,7 @@ class PengecekanMaterialController extends Controller
             PmManualReport::where('id', $request->pm_manual_report_id)->update([
                 'expired_date' => Carbon::parse($request->tanggal_ed)->format('Y-m-d'),
             ]);
-        } 
+        }
 
         if ($request->filled('stock_in_id') && $request->type == 'stock_in') {
             $stockIn = StockIn::find($request->stock_in_id);
@@ -264,7 +269,7 @@ class PengecekanMaterialController extends Controller
                 'expired_date' => Carbon::parse($request->tanggal_ed)->format('Y-m-d'),
             ]);
         }
-        
+
         if ($request->filled('stock_in_id') && $request->type == 'stock_in') {
             $stockIn = StockIn::find($request->stock_in_id);
             if ($stockIn && $request->filled('manufacturer_id') && $stockIn->produsen_id != $request->manufacturer_id) {
@@ -517,5 +522,151 @@ class PengecekanMaterialController extends Controller
             }
         }
         return back()->with('success', 'Data Laporan Inspeksi berhasil diupdate.');
+    }
+
+    public function createNonSpesifikasi() {
+        $inventories = Inventory::select('id', 'name', 'code', 'type')
+            ->orderBy('name', 'asc')
+            ->get();
+
+        return view('inventory.pengecekan-material.laporan-material-nonspesifikasi', compact('inventories'));
+    }
+
+    public function getMaterialInfoNonSpesifikasi($id) {
+        $inventory = Inventory::findOrFail($id);
+        $isBahanBaku = strcasecmp(trim((string) $inventory->type), 'Bahan Baku') === 0;
+
+        $totalStok = (float) $inventory->getTotalStok();
+        $batches = [];
+
+        // Ambil daftar pemasok dan nomor_sj dari data StockIn material ini (kecuali baris koreksi opname)
+        $stockIns = StockIn::with('suplierMaterial')
+            ->where('inventory_id', $inventory->id)
+            ->whereNull('parent_stock_in_id')
+            ->where(function ($q) {
+                $q->whereNull('kategori')
+                  ->orWhere('kategori', '!=', 'stock_opname');
+            })
+            ->orderBy('tanggal_masuk', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        $supplierMap = [];
+        foreach ($stockIns as $si) {
+            $supplierName = trim((string) (optional($si->suplierMaterial)->name ?: ($si->vendor ?: '')));
+            if ($supplierName === '' || strcasecmp($supplierName, 'Penyesuaian Stock Opname') === 0) {
+                continue;
+            }
+
+            if (!isset($supplierMap[$supplierName])) {
+                $supplierMap[$supplierName] = [
+                    'name'         => $supplierName,
+                    'surat_jalans' => [],
+                ];
+            }
+
+            $sj = trim((string) ($si->nomor_sj ?? ''));
+            if ($sj !== '' && stripos($sj, 'OPNAME-') !== 0 && !in_array($sj, $supplierMap[$supplierName]['surat_jalans'], true)) {
+                $supplierMap[$supplierName]['surat_jalans'][] = $sj;
+            }
+        }
+        $suppliers = array_values($supplierMap);
+
+        if ($isBahanBaku) {
+            $calculatedData = $inventory->getCalculatedBatches();
+            $stockInList = $calculatedData['stockIn'];
+            $sisaStokAwal = (float) ($calculatedData['sisaStokAwal'] ?? 0);
+
+            $grouped = $stockInList
+                ->filter(fn($item) => !empty(trim((string) $item->nomor_batch)) || ($item->sisa_stok_calculated ?? 0) > 0)
+                ->groupBy(fn($item) => trim((string) ($item->nomor_batch ?? '')) ?: 'Tanpa Batch')
+                ->map(function ($items, $batchNum) {
+                    $sisaStok = (float) $items->sum('sisa_stok_calculated');
+                    return [
+                        'nomor_batch' => $batchNum,
+                        'sisa_stok'   => $sisaStok,
+                        'sisa_label'  => formatJumlah($sisaStok) . ' gram',
+                    ];
+                })
+                ->sortByDesc('sisa_stok')
+                ->values();
+
+            if ($sisaStokAwal > 0) {
+                $existingTanpaBatch = $grouped->firstWhere('nomor_batch', 'Tanpa Batch');
+                if ($existingTanpaBatch) {
+                    $grouped = $grouped->map(function ($b) use ($sisaStokAwal) {
+                        if ($b['nomor_batch'] === 'Tanpa Batch') {
+                            $b['sisa_stok'] += $sisaStokAwal;
+                            $b['sisa_label'] = formatJumlah($b['sisa_stok']) . ' gram';
+                        }
+                        return $b;
+                    });
+                } else {
+                    $grouped->push([
+                        'nomor_batch' => 'Tanpa Batch',
+                        'sisa_stok'   => $sisaStokAwal,
+                        'sisa_label'  => formatJumlah($sisaStokAwal) . ' gram',
+                    ]);
+                }
+            }
+
+            $batches = $grouped->values()->toArray();
+        }
+
+        return response()->json([
+            'id'            => $inventory->id,
+            'name'          => $inventory->name,
+            'code'          => $inventory->code ?? '-',
+            'type'          => $inventory->type,
+            'is_bahan_baku' => $isBahanBaku,
+            'total_stok'    => $totalStok,
+            'total_label'   => formatJumlah($totalStok) . ($isBahanBaku ? ' gram' : ' pcs'),
+            'batches'       => $batches,
+            'suppliers'     => $suppliers,
+        ]);
+    }
+
+    public function storeNonSpesifikasi(Request $request) {
+        $data = $request->except(['_token', '_method']);
+
+        try {
+            LaporanMaterialNonSpesifikasi::create($data);
+            return redirect('/pengecekan-barang-masuk')->with('success', 'Laporan Material Diluar Spesifikasi berhasil disimpan.');
+        } catch (\Exception $error) {
+            return redirect()->back()->with('error', 'Error saat menyimpan data: ' . $error->getMessage())->withInput();
+        }
+    }
+
+    public function detailNonSpesifikasi($id) {
+        $laporan = LaporanMaterialNonSpesifikasi::findOrFail($id);
+        $inventories = Inventory::select('id', 'name', 'code', 'type')
+            ->orderBy('name', 'asc')
+            ->get();
+
+        return view('inventory.pengecekan-material.detail-material-nonspesifikasi', compact('laporan', 'inventories'));
+    }
+
+    public function updateNonSpesifikasi(Request $request, $id) {
+        $laporan = LaporanMaterialNonSpesifikasi::findOrFail($id);
+        $data = $request->except(['_token', '_method']);
+
+        try {
+            $laporan->update($data);
+            return redirect()->back()->with('success', 'Laporan Material Diluar Spesifikasi berhasil diperbarui.');
+        } catch (\Exception $error) {
+            return redirect()->back()->with('error', 'Error saat memperbarui data: ' . $error->getMessage())->withInput();
+        }
+    }
+
+    public function printNonSpesifikasi($id) {
+        $laporan = LaporanMaterialNonSpesifikasi::findOrFail($id);
+        $fileName = 'Laporan_Material_Diluar_Spesifikasi_' . ($laporan->no_laporan ?: $laporan->id) . '.pdf';
+
+        $pdf = Pdf::loadView('print.print-non-spesifikasi', compact('laporan'))
+            ->setPaper('A4', 'portrait');
+
+        return $pdf->stream($fileName, [
+            'Content-Type' => 'application/pdf',
+        ]);
     }
 }

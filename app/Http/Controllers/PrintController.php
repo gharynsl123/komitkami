@@ -17,6 +17,7 @@ use App\ItemInspeksiProses;
 use App\FormulaBahanKemas;
 use App\Deliveries;
 use App\FormulaBahanBaku;
+use App\SuplierMaterial;
 use App\ItemReportInPc;
 use App\ItemPpj;
 use App\AcuanLaporanIpc;
@@ -831,6 +832,10 @@ class PrintController extends Controller
         return response($pdfOutput, 200)
             ->header('Content-Type', 'application/pdf')
             ->header('Content-Disposition', 'inline; filename="'.$filename.'"');
+    }
+
+    public function printPemasokTerpilih() {
+        $supplierList = SuplierMaterial::all();
     }
 
     private function groupMaterialData($materialProduksi) {

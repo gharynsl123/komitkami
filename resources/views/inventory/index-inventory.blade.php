@@ -12,7 +12,7 @@
                 </option>
                 @endforeach
             </select>
-            
+
             <select id="year" name="year" class="form-control border px-3 py-2 text-sm bg-white" style="min-width: 120px;">
                 <option value="">Semua Tahun</option>
                 @foreach(range(date('Y'), 2000) as $y)
@@ -38,8 +38,11 @@
             @endif
         </div>
     </form>
-    
+
     <div class="d-flex align-items-center gap-2">
+        <a href="{{url('/print-pemasok-terpilih')}}" class="btn btn-outline-primary m-0 py-2 text-sm">
+            <i class="material-icons text-sm align-middle me-1">print</i> Print Daftar Pemasok Terpilih
+        </a>
         <a href="{{url('/print-stock-gudang')}}" class="btn btn-outline-primary m-0 py-2 text-sm">
             <i class="material-icons text-sm align-middle me-1">print</i> Print Stok
         </a>
@@ -131,7 +134,7 @@
                             <td class="align-middle text-secondary text-xs font-weight-bold d-none">
                                 {{ $item['type'] }}
                             </td>
-                            <td class="align-middle text-center text-secondary text-xs font-weight-bold">                                   
+                            <td class="align-middle text-center text-secondary text-xs font-weight-bold">
                                 {{formatJumlah($item['stok_awal'])}}
                             </td>
                             <td class="align-middle text-center text-secondary text-xs font-weight-bold">

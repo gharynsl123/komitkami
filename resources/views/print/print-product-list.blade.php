@@ -13,7 +13,7 @@
 
         body {
             font-family: Arial, Helvetica, sans-serif;
-            font-size: 9.5px;
+            font-size: 10px;
             color: #000;
         }
 
@@ -55,7 +55,7 @@
         }
 
         .kop-logo-img {
-            width: 132px;
+            width: 150px;
             height: auto;
         }
 

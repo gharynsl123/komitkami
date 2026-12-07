@@ -142,7 +142,7 @@
 
                 <span class="row-item">
                     <span class="box">
-                        {!! $inventory->type == 'Bahan Kemas' ? '&#x2713;' : '' !!}</span> Bahan Kemas
+                        {!! ($inventory->type == 'Bahan Kemasan' || $inventory->type == 'Bahan Kemas Label') ? '&#x2713;' : '' !!}</span> Bahan Kemasan
                 </span>
 
                 <span class="row-item">
