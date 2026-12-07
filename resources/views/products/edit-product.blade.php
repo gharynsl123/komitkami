@@ -111,7 +111,7 @@
             <div class="input-group input-group-outline mb-3">
                 <select name="kategori" class="form-control border px-2" id="kategoriSelect">
                     <option value="">-- Pilih Kategori --</option>
-                    <option value="ALKES" {{ $product->kategori == 'ALKES' ? 'selected' : '' }}>ALKES</option>
+                    <option value="alkes" {{ $product->kategori == 'alkes' ? 'selected' : '' }}>ALKES</option>
                     <option value="PKRT" {{ $product->kategori == 'PKRT' ? 'selected' : '' }}>PKRT</option>
                 </select>
             </div>
