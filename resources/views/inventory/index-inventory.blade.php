@@ -40,7 +40,7 @@
     </form>
 
     <div class="d-flex align-items-center gap-2">
-        <a href="{{url('/print-pemasok-terpilih')}}" class="btn btn-outline-primary m-0 py-2 text-sm">
+        <a href="{{url('/print-pemasok-terpilih')}}" target="_blank" class="btn btn-outline-primary m-0 py-2 text-sm">
             <i class="material-icons text-sm align-middle me-1">print</i> Print Daftar Pemasok Terpilih
         </a>
         <a href="{{url('/print-stock-gudang')}}" class="btn btn-outline-primary m-0 py-2 text-sm">

@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use App\Invoice;
 use App\Order;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use App\Product;
 use Carbon\Carbon;
 use App\Produksi;
@@ -834,7 +835,131 @@ class PrintController extends Controller
     }
 
     public function printPemasokTerpilih() {
-        $supplierList = SuplierMaterial::all();
+        ini_set('memory_limit', '512M');
+        ini_set('max_execution_time', '300');
+
+        $rawSuppliers = SuplierMaterial::select('id', 'name', 'address', 'inventory_id', 'kontak_person', 'telpon')
+            ->with('inventory:id,name,type')
+            ->whereNotNull('name')
+            ->whereRaw("TRIM(name) != ''")
+            ->whereRaw("TRIM(name) != '-'")
+            ->orderByRaw('LOWER(TRIM(name)) ASC')
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $supplierList = $rawSuppliers->map(function ($supplier) {
+            $type = optional($supplier->inventory)->type ?? '-';
+            if ($type === 'Bahan Kemas Label') {
+                $type = 'Bahan Kemasan';
+            }
+
+            return [
+                'name' => $supplier->name ?? '-',
+                'address' => $supplier->address ?? '-',
+                'phone' => $supplier->telpon ?? '-',
+                'contact_person' => $supplier->kontak_person ?? '-',
+                'jenis_pasokan' => $type,
+                'nama_barang' => optional($supplier->inventory)->name ?? '-',
+            ];
+        })->values();
+
+        unset($rawSuppliers);
+
+        $html = view('print.print-pemasok-terpilih', [
+            'supplierList' => $supplierList,
+        ])->render();
+
+        $dompdf = app('dompdf.wrapper')->getDomPDF();
+        $halBox = null;
+        $lastBottomPt = 0.0;
+        $thBoxes = [];
+
+        $dompdf->setCallbacks([
+            'layout_tracker' => [
+                'event' => 'end_frame',
+                'f' => function ($frame) use (&$halBox, &$lastBottomPt, &$thBoxes) {
+                    $node = $frame->get_node();
+                    if (!$node) {
+                        return;
+                    }
+                    $nodeName = $node->nodeName;
+                    if ($nodeName === 'td' && $node->getAttribute('id') === 'hal-cell') {
+                        $pos = $frame->get_position();
+                        $halBox = [
+                            'x' => $pos['x'],
+                            'y' => $pos['y'],
+                            'w' => $frame->get_margin_width(),
+                            'h' => $frame->get_margin_height(),
+                        ];
+                    } elseif ($nodeName === 'th' && count($thBoxes) < 7) {
+                        $pos = $frame->get_position();
+                        $thBoxes[] = [
+                            'x' => $pos['x'],
+                            'w' => $frame->get_margin_width(),
+                        ];
+                    } elseif ($nodeName === 'tr') {
+                        $cls = $node->getAttribute('class');
+                        if (strpos($cls, 'data-row') !== false || strpos($cls, 'thead-row') !== false) {
+                            $pos = $frame->get_position();
+                            $lastBottomPt = $pos['y'] + $frame->get_margin_height();
+                        }
+                    }
+                }
+            ]
+        ]);
+
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->loadHtml($html);
+        $dompdf->render();
+        $dompdf->setCallbacks([]);
+
+        $canvas = $dompdf->getCanvas();
+        $usableBottomPt = $canvas->get_height() - 30.5;
+        $dummyRowHeightPt = 13.5;
+        $dummyRows = (int) floor(max(0, $usableBottomPt - $lastBottomPt) / $dummyRowHeightPt);
+
+        $colEdges = [];
+        if (count($thBoxes) === 7) {
+            foreach ($thBoxes as $box) {
+                $colEdges[] = $box['x'];
+            }
+            $lastCol = $thBoxes[6];
+            $colEdges[] = $lastCol['x'] + $lastCol['w'];
+        }
+
+        $fontMetrics = $dompdf->getFontMetrics();
+        $font = $fontMetrics->getFont('Helvetica', 'normal');
+        $fontSize = 7.5;
+
+        $canvas->page_script(function ($pageNumber, $pageCount, $canvas, $fontMetrics) use ($halBox, $font, $fontSize, $dummyRows, $dummyRowHeightPt, $lastBottomPt, $colEdges) {
+            if ($halBox) {
+                $text = $pageNumber . ' dari ' . $pageCount;
+                $textWidth = $fontMetrics->getTextWidth($text, $font, $fontSize);
+                $x = $halBox['x'] + (($halBox['w'] - $textWidth) / 2);
+                $y = $halBox['y'] + 13.5;
+                $canvas->text($x, $y, $text, $font, $fontSize, [0, 0, 0]);
+            }
+
+            if ($pageNumber === $pageCount && $dummyRows > 0 && count($colEdges) === 8) {
+                $startY = $lastBottomPt;
+                $endY = $startY + ($dummyRows * $dummyRowHeightPt);
+                $leftX = $colEdges[0];
+                $rightX = $colEdges[7];
+
+                for ($r = 1; $r <= $dummyRows; $r++) {
+                    $yLine = $startY + ($r * $dummyRowHeightPt);
+                    $canvas->line($leftX, $yLine, $rightX, $yLine, [0, 0, 0], 0.75);
+                }
+
+                foreach ($colEdges as $xEdge) {
+                    $canvas->line($xEdge, $startY, $xEdge, $endY, [0, 0, 0], 0.75);
+                }
+            }
+        });
+
+        return response($dompdf->output(), 200)
+            ->header('Content-Type', 'application/pdf')
+            ->header('Content-Disposition', 'inline; filename="Daftar Pemasok Terpilih.pdf"');
     }
 
     private function groupMaterialData($materialProduksi) {

@@ -14,6 +14,7 @@ use App\SuplierMaterial;
 use App\LogWebsite;
 
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 
 class InventoryController extends Controller
 {
@@ -199,7 +200,7 @@ class InventoryController extends Controller
     {
         $inventory = Inventory::where('slug', $slug)->firstOrFail();
 
-        $dataStore = $request->except(['supplier_ids', 'supplier_names', 'supplier_addresses', '_token', '_method']);
+        $dataStore = $request->except(['supplier_ids', 'supplier_names', 'supplier_addresses', 'supplier_phones', 'supplier_contacts', '_token', '_method']);
         $dataStore['slug'] = Str::slug($request->name);
         $inventory->update($dataStore);
 
@@ -207,6 +208,11 @@ class InventoryController extends Controller
             $ids = $request->input('supplier_ids', []);
             $names = $request->input('supplier_names', []);
             $addresses = $request->input('supplier_addresses', []);
+            $phones = $request->input('supplier_phones', []);
+            $contacts = $request->input('supplier_contacts', []);
+
+            $hasTelponCol = Schema::hasColumn('suplier_material', 'telpon');
+            $hasKontakCol = Schema::hasColumn('suplier_material', 'kontak_person');
 
             $keepIds = [];
 
@@ -214,24 +220,31 @@ class InventoryController extends Controller
                 if (!empty($name)) {
                     $id = $ids[$index] ?? null;
                     $address = $addresses[$index] ?? null;
+                    $telpon = isset($phones[$index]) && trim($phones[$index]) !== '' ? trim($phones[$index]) : null;
+                    $kontakPerson = isset($contacts[$index]) && trim($contacts[$index]) !== '' ? trim($contacts[$index]) : null;
+
+                    $supplierData = [
+                        'name' => $name,
+                        'address' => $address,
+                    ];
+                    if ($hasTelponCol) {
+                        $supplierData['telpon'] = $telpon;
+                    }
+                    if ($hasKontakCol) {
+                        $supplierData['kontak_person'] = $kontakPerson;
+                    }
 
                     if (!empty($id)) {
                         // Update existing record
                         $supplier = SuplierMaterial::find($id);
                         if ($supplier && $supplier->inventory_id == $inventory->id) {
-                            $supplier->update([
-                                'name' => $name,
-                                'address' => $address
-                            ]);
+                            $supplier->update($supplierData);
                             $keepIds[] = $id;
                         }
                     } else {
                         // Create new record
-                        $newSupplier = SuplierMaterial::create([
-                            'inventory_id' => $inventory->id,
-                            'name' => $name,
-                            'address' => $address
-                        ]);
+                        $supplierData['inventory_id'] = $inventory->id;
+                        $newSupplier = SuplierMaterial::create($supplierData);
                         $keepIds[] = $newSupplier->id;
                     }
                 }

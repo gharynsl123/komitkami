@@ -51,13 +51,21 @@
                         @forelse ($suplier as $item)
                             <div class="row g-3 mb-2 supplier-row">
                                 <input type="hidden" name="supplier_ids[]" value="{{ $item->id }}">
-                                <div class="col-md-5">
+                                <div class="col-md-3">
                                     <label>Nama Suplier</label>
                                     <input type="text" class="form-control px-2 py-1 border" name="supplier_names[]" value="{{ $item->name ?? '' }}" required>
                                 </div>
-                                <div class="col-md-5">
+                                <div class="col-md-3">
                                     <label>Alamat</label>
                                     <input type="text" class="form-control px-2 py-1 border" name="supplier_addresses[]" value="{{ $item->address ?? '' }}" required>
+                                </div>
+                                <div class="col-md-2">
+                                    <label>Telpon</label>
+                                    <input type="text" class="form-control px-2 py-1 border" name="supplier_phones[]" value="{{ $item->telpon ?? '' }}" placeholder="No. Telpon">
+                                </div>
+                                <div class="col-md-2">
+                                    <label>Kontak Person</label>
+                                    <input type="text" class="form-control px-2 py-1 border" name="supplier_contacts[]" value="{{ $item->kontak_person ?? '' }}" placeholder="Kontak Person">
                                 </div>
                                 <div class="col-md-2 d-flex align-items-end">
                                     <button type="button" class="btn btn-danger btn-sm w-100 m-0 remove-supplier">Hapus</button>
@@ -66,13 +74,21 @@
                         @empty
                             <div class="row g-3 mb-2 supplier-row">
                                 <input type="hidden" name="supplier_ids[]" value="">
-                                <div class="col-md-5">
+                                <div class="col-md-3">
                                     <label>Nama Suplier</label>
                                     <input type="text" class="form-control px-2 py-1 border" name="supplier_names[]" required>
                                 </div>
-                                <div class="col-md-5">
+                                <div class="col-md-3">
                                     <label>Alamat</label>
                                     <input type="text" class="form-control px-2 py-1 border" name="supplier_addresses[]" required>
+                                </div>
+                                <div class="col-md-2">
+                                    <label>Telpon</label>
+                                    <input type="text" class="form-control px-2 py-1 border" name="supplier_phones[]" placeholder="No. Telpon">
+                                </div>
+                                <div class="col-md-2">
+                                    <label>Kontak Person</label>
+                                    <input type="text" class="form-control px-2 py-1 border" name="supplier_contacts[]" placeholder="Kontak Person">
                                 </div>
                                 <div class="col-md-2 d-flex align-items-end">
                                     <button type="button" class="btn btn-danger btn-sm m-0 w-100 remove-supplier">Hapus</button>
@@ -113,13 +129,21 @@ document.addEventListener('DOMContentLoaded', function () {
         newRow.className = 'row g-3 mb-2 supplier-row';
         newRow.innerHTML = `
             <input type="hidden" name="supplier_ids[]" value="">
-            <div class="col-md-5">
+            <div class="col-md-3">
                 <label>Nama Suplier</label>
                 <input type="text" class="form-control px-2 py-1 border" name="supplier_names[]" required>
             </div>
-            <div class="col-md-5">
+            <div class="col-md-3">
                 <label>Alamat</label>
                 <input type="text" class="form-control px-2 py-1 border" name="supplier_addresses[]" required>
+            </div>
+            <div class="col-md-2">
+                <label>Telpon</label>
+                <input type="text" class="form-control px-2 py-1 border" name="supplier_phones[]" placeholder="No. Telpon">
+            </div>
+            <div class="col-md-2">
+                <label>Kontak Person</label>
+                <input type="text" class="form-control px-2 py-1 border" name="supplier_contacts[]" placeholder="Kontak Person">
             </div>
             <div class="col-md-2 d-flex align-items-end">
                 <button type="button" class="btn btn-danger btn-sm w-100 m-0 remove-supplier">Hapus</button>

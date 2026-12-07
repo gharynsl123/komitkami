@@ -17,7 +17,7 @@ class CreateInventoryTable extends Migration
             $table->id();
             $table->string('name');
             $table->string('code');
-            $table->enum('type', ['Bahan Baku', 'Bahan Kemas']);
+            $table->enum('type', ['Bahan Baku', 'Bahan Kemasan', 'Bahan Kemas Label']);
             $table->string('slug')->unique();
             $table->decimal('stok', 10, 3)->nullable();
             $table->timestamps();

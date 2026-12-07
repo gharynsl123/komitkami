@@ -16,6 +16,6 @@ class SuplierMaterial extends Model
     protected $guarded = [];
 
     public function inventory() {
-        $this->BelongsTo(Inventory::class, 'inventory_id');
+        return $this->belongsTo(Inventory::class, 'inventory_id');
     }
 }

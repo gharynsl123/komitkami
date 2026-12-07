@@ -15,6 +15,8 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->string('address');
+            $table->string('telpon')->nullable();
+            $table->string('kotak_person')->nullable();
 
             $table->unsignedBigInteger('inventory_id')->unsigned();
             $table->foreign('inventory_id')->references('id')->on('inventory')->onDelete('cascade');
