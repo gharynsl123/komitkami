@@ -1,7 +1,19 @@
 @extends('layouts.app')
 @section('title', 'Komitkami Helpers | Edit Material')
 @section('content')
-<div class="d-flex justify-content-between align-items-center">
+<style>
+    #myTab { border-bottom: 1px solid #dee2e6; gap: 4px; }
+    #myTab .nav-link {
+        border: none !important; border-bottom: 2px solid transparent !important;
+        color: #67748e; font-weight: 600; font-size: 0.875rem; padding: 10px 16px; border-radius: 0;
+        background: transparent;
+    }
+    #myTab .nav-link:hover { color: #344767; }
+    #myTab .nav-link.active {
+        color: #e91e63 !important; border-bottom: 2px solid #e91e63 !important; background: transparent !important;
+    }
+</style>
+<div class="d-flex justify-content-between align-items-center mb-2">
     <ul class="nav nav-tabs" id="myTab" role="tablist">
         <li class="nav-item" role="presentation">
             <button class="nav-link active" id="edit-material-tab" data-bs-toggle="tab" data-bs-target="#edit-material" type="button" role="tab" aria-controls="edit-material" aria-selected="true">Edit Material</button>

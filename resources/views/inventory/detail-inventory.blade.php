@@ -96,22 +96,31 @@
     <!-- END TABLE INFORMASI BB -->
 
     <!-- START DETAIL INVENTORY -->
-    <div class="row">
-        <div class="col-lg-4 col-md-6 mt-3">
+    <style>
+        .nav-wrapper .moving-tab { display: none !important; }
+        #inventoryTab .nav-link {
+            display: inline-flex; align-items: center; justify-content: center;
+            padding: 8px 14px !important; font-size: 0.85rem; font-weight: 600;
+            color: #67748e; border-radius: 8px !important; white-space: nowrap; transition: all 0.2s ease-in-out;
+        }
+        #inventoryTab .nav-link:hover { color: #344767; }
+        #inventoryTab .nav-link.active { background-color: #ffffff !important; color: #344767 !important; box-shadow: 0 3px 8px rgba(0,0,0,0.1) !important; }
+        #inventoryTab .nav-link i.material-icons { font-size: 1.1rem; line-height: 1; margin-right: 6px; }
+    </style>
+    <div class="row mt-3">
+        <div class="col-lg-4 col-md-6">
             <div class="nav-wrapper position-relative end-0">
                 <ul class="nav nav-pills nav-fill p-1" id="inventoryTab" role="tablist">
                     <li class="nav-item" role="presentation">
-                        <a class="nav-link mb-0 px-0 py-1 active" id="in-tab" data-bs-toggle="tab" href="#inTable"
-                            role="tab">
-                            <i class="material-icons text-lg position-relative">email</i>
-                            <span class="ms-1">out</span>
+                        <a class="nav-link mb-0 active" id="in-tab" data-bs-toggle="tab" href="#inTable" role="tab">
+                            <i class="material-icons">call_made</i>
+                            <span>Out</span>
                         </a>
                     </li>
                     <li class="nav-item" role="presentation">
-                        <a class="nav-link mb-0 px-0 py-1" id="out-tab" data-bs-toggle="tab" href="#outTable"
-                            role="tab">
-                            <i class="material-icons text-lg position-relative">home</i>
-                            <span class="ms-1">in</span>
+                        <a class="nav-link mb-0" id="out-tab" data-bs-toggle="tab" href="#outTable" role="tab">
+                            <i class="material-icons">call_received</i>
+                            <span>In</span>
                         </a>
                     </li>
                 </ul>

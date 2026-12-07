@@ -30,24 +30,39 @@
             @endif
         </div>
 
+        <style>
+            .nav-wrapper .moving-tab { display: none !important; }
+            #deliveryTab .nav-link {
+                display: inline-flex; align-items: center; justify-content: center;
+                padding: 8px 14px !important; font-size: 0.85rem; font-weight: 600;
+                color: #67748e; border-radius: 8px !important; white-space: nowrap; transition: all 0.2s ease-in-out;
+            }
+            #deliveryTab .nav-link:hover { color: #344767; }
+            #deliveryTab .nav-link.active { background-color: #ffffff !important; color: #344767 !important; box-shadow: 0 3px 8px rgba(0,0,0,0.1) !important; }
+            #deliveryTab .nav-link i.material-icons { font-size: 1.1rem; line-height: 1; margin-right: 6px; }
+        </style>
         <!-- Nav Pills -->
-        <div class="nav-wrapper position-relative mt-4">
-            <ul class="nav nav-pills nav-fill p-1" id="deliveryTab" role="tablist">
-                <li class="nav-item" role="presentation">
-                    <a class="nav-link mb-0 px-4 py-1 active" id="draft-tab" data-bs-toggle="pill"
-                        data-bs-target="#draft-content" type="button" role="tab">
-                        <i class="material-icons text-lg position-relative">local_shipping</i>
-                        <span class="ms-1 fw-bold">Draft Pengiriman</span>
-                    </a>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <a class="nav-link mb-0 px-4 py-1" id="manual-tab" data-bs-toggle="pill"
-                        data-bs-target="#manual-content" type="button" role="tab">
-                        <i class="material-icons text-lg position-relative">receipt_long</i>
-                        <span class="ms-1 fw-bold">Invoice Manual</span>
-                    </a>
-                </li>
-            </ul>
+        <div class="row mt-3">
+            <div class="col-lg-6 col-md-8">
+                <div class="nav-wrapper position-relative">
+                    <ul class="nav nav-pills nav-fill p-1" id="deliveryTab" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <a class="nav-link mb-0 active" id="draft-tab" data-bs-toggle="pill"
+                                data-bs-target="#draft-content" type="button" role="tab">
+                                <i class="material-icons">local_shipping</i>
+                                <span>Draft Pengiriman</span>
+                            </a>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <a class="nav-link mb-0" id="manual-tab" data-bs-toggle="pill"
+                                data-bs-target="#manual-content" type="button" role="tab">
+                                <i class="material-icons">receipt_long</i>
+                                <span>Invoice Manual</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
         </div>
     </div>
 

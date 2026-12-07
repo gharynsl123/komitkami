@@ -53,51 +53,52 @@
 
         .dt-search input {
             width: 230px !important;
-            height: 30px;
-            padding: 4px 8px !important;
-            border: 1px solid #ced4da;
+            height: 34px;
+            padding: 6px 14px !important;
+            border: 1.5px solid #a0aec0;
             border-radius: 6px;
             background-color: #fff;
             color: #344767;
-            font-size: 14px;
+            font-size: 0.875rem;
             outline: none;
             transition: all 0.2s ease;
         }
 
         .dt-search input:focus {
-            border-color: #80bdff;
-            box-shadow: 0 0 0 0.15rem rgba(0, 123, 255, 0.08);
+            border-color: #e91e63;
+            box-shadow: none;
         }
 
         .datatable {
             width: 100% !important;
             margin-top: 0 !important;
             border-collapse: collapse !important;
+            border: 1.5px solid #7b8a97 !important;
         }
 
         .datatable thead th {
-            background-color: #fff;
-            color: #67748e;
-            font-size: 14px;
-            font-weight: 600;
-            padding: 15px 16px;
+            background-color: #eaedf1;
+            color: #1a202c;
+            font-size: 0.8125rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding: 12px 14px;
             vertical-align: middle;
             white-space: nowrap;
+            border: 1.5px solid #7b8a97 !important;
         }
 
         .datatable tbody td {
-            color: #67748e;
-            font-size: 14px;
-            padding: 15px 16px;
+            color: #1a202c;
+            font-size: 0.875rem;
+            padding: 11px 14px;
             vertical-align: middle;
-        }
-
-        .datatable tbody tr {
-            transition: background-color 0.15s ease;
+            border: 1px solid #7b8a97 !important;
         }
 
         .datatable tbody tr:hover {
-            background-color: rgba(0, 0, 0, 0.015);
+            background-color: #f4f7fb;
         }
 
         #productTable th:first-child,
@@ -188,9 +189,15 @@
             cursor: pointer;
         }
 
-        #pills-tab {
-            margin-bottom: 0;
+        #pills-tab { margin-bottom: 0; }
+        .nav-wrapper .moving-tab { display: none !important; }
+        #pills-tab .nav-link {
+            display: inline-flex; align-items: center; justify-content: center;
+            padding: 8px 14px !important; font-size: 0.85rem; font-weight: 600;
+            color: #67748e; border-radius: 8px !important; white-space: nowrap; transition: all 0.2s ease-in-out;
         }
+        #pills-tab .nav-link:hover { color: #344767; }
+        #pills-tab .nav-link.active { background-color: #ffffff !important; color: #344767 !important; box-shadow: 0 3px 8px rgba(0,0,0,0.1) !important; }
 
         @media (max-width: 768px) {
 

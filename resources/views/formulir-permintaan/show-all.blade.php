@@ -1,6 +1,15 @@
 @extends('layouts.app')
 @section('title', 'Komitkami Helper | Daftar Permintaan Material Produksi')
 <style>
+    .nav-wrapper .moving-tab { display: none !important; }
+    #pills-tab .nav-link {
+        display: inline-flex; align-items: center; justify-content: center;
+        padding: 8px 14px !important; font-size: 0.85rem; font-weight: 600;
+        color: #67748e; border-radius: 8px !important; white-space: nowrap; transition: all 0.2s ease-in-out;
+    }
+    #pills-tab .nav-link:hover { color: #344767; }
+    #pills-tab .nav-link.active { background-color: #ffffff !important; color: #344767 !important; box-shadow: 0 3px 8px rgba(0,0,0,0.1) !important; }
+    #pills-tab .nav-link i.material-icons { font-size: 1.1rem; line-height: 1; margin-right: 6px; }
     /* Container Utama */
     .custom-search-container {
         display: flex;
@@ -77,17 +86,17 @@
             <div class="nav-wrapper position-relative">
                 <ul class="nav nav-pills nav-fill p-1" id="pills-tab" role="tablist">
                     <li class="nav-item" role="presentation">
-                        <a class="nav-link mb-0 px-4 py-1 active" id="pills-produksi-tab" data-bs-toggle="pill"
+                        <a class="nav-link mb-0 active" id="pills-produksi-tab" data-bs-toggle="pill"
                             data-bs-target="#pills-produksi" type="button" role="tab">
-                            <i class="material-icons text-lg position-relative">apps</i>
-                            <span class="ms-1">Produksi</span>
+                            <i class="material-icons">science</i>
+                            <span>Produksi</span>
                         </a>
                     </li>
                     <li class="nav-item" role="presentation">
-                        <a class="nav-link mb-0 px-4 py-1" id="pills-lainnya-tab" data-bs-toggle="pill"
+                        <a class="nav-link mb-0" id="pills-lainnya-tab" data-bs-toggle="pill"
                             data-bs-target="#pills-lainnya" type="button" role="tab">
-                            <i class="material-icons text-lg position-relative">inbox</i>
-                            <span class="ms-1">Lainnya</span>
+                            <i class="material-icons">inbox</i>
+                            <span>Lainnya</span>
                         </a>
                     </li>
                 </ul>

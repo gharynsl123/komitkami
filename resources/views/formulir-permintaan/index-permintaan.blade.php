@@ -1,33 +1,55 @@
 @extends('layouts.app')
 @section('title', 'Komitkami Helper | Daftar Permintaan Material Produksi')
 @section('content')
-<div class="row align-items-center mb-4">
-    <div class="col-12 col-md-auto mb-3 mb-md-0">
+<style>
+    .nav-wrapper .moving-tab { display: none !important; }
+    #pills-tab .nav-link {
+        display: inline-flex; align-items: center; justify-content: center;
+        padding: 8px 14px !important; font-size: 0.85rem; font-weight: 600;
+        color: #67748e; border-radius: 8px !important; white-space: nowrap; transition: all 0.2s ease-in-out;
+    }
+    #pills-tab .nav-link:hover { color: #344767; }
+    #pills-tab .nav-link.active { background-color: #ffffff !important; color: #344767 !important; box-shadow: 0 3px 8px rgba(0,0,0,0.1) !important; }
+    #pills-tab .nav-link i.material-icons { font-size: 1.1rem; line-height: 1; margin-right: 6px; }
+    #pills-tab .nav-link .badge { margin-left: 8px; font-size: 0.7rem; }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="font-weight-bolder mb-0 text-dark">Permintaan Material</h4>
+        <p class="text-xs text-secondary mb-0">Daftar permintaan material produksi dan umum</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 justify-content-end">
+        <a href="{{url('/cetak-laporan-permintaan')}}" class="btn btn-outline-secondary btn-sm m-0">
+            <i class="material-icons text-sm align-middle me-1">print</i> Cetak Laporan
+        </a>
+        <a href="{{url('/show-all/permintaan')}}" class="btn bg-gradient-dark btn-sm m-0">
+            Show All
+        </a>
+    </div>
+</div>
+
+<div class="row align-items-center mb-3">
+    <div class="col-lg-5 col-md-7 col-12">
         <div class="nav-wrapper position-relative">
             <ul class="nav nav-pills nav-fill p-1" id="pills-tab" role="tablist">
-                <!-- jika list masih ada maka tampilkan badge/notif sisa yang harus di kerjakan -->
                 <li class="nav-item" role="presentation">
-                    @php
-                        $total_produksi = $permintaan_produksi->count();
-                    @endphp
-                    <a class="nav-link mb-0 px-4 py-1 active" id="pills-produksi-tab" data-bs-toggle="pill"
+                    @php $total_produksi = $permintaan_produksi->count(); @endphp
+                    <a class="nav-link mb-0 active" id="pills-produksi-tab" data-bs-toggle="pill"
                         data-bs-target="#pills-produksi" type="button" role="tab">
-                        <i class="material-icons text-lg position-relative">apps</i>
-                        <span class="ms-1">Produksi</span>
+                        <i class="material-icons">science</i>
+                        <span>Produksi</span>
                         @if($total_produksi > 0)
                             <span class="badge bg-danger">{{ $total_produksi }}</span>
                         @endif
                     </a>
                 </li>
-                <!-- jika list masih ada maka tampilkan badge/notif sisa yang harus di kerjakan -->
                 <li class="nav-item" role="presentation">
-                    @php
-                        $total_lainnya = $permintaan_umum->count();
-                    @endphp
-                    <a class="nav-link mb-0 px-4 py-1" id="pills-lainnya-tab" data-bs-toggle="pill"
+                    @php $total_lainnya = $permintaan_umum->count(); @endphp
+                    <a class="nav-link mb-0" id="pills-lainnya-tab" data-bs-toggle="pill"
                         data-bs-target="#pills-lainnya" type="button" role="tab">
-                        <i class="material-icons text-lg position-relative">inbox</i>
-                        <span class="ms-1">Lainnya</span>
+                        <i class="material-icons">inbox</i>
+                        <span>Lainnya</span>
                         @if($total_lainnya > 0)
                             <span class="badge bg-danger">{{ $total_lainnya }}</span>
                         @endif
@@ -36,16 +58,9 @@
             </ul>
         </div>
     </div>
-
-    <div class="col-12 col-md-auto ms-auto d-flex flex-wrap gap-2 justify-content-center justify-content-md-end">
-        <a href="{{url('/cetak-laporan-permintaan')}}" class="btn btn-outline-secondary m-0 flex-grow-1 flex-md-grow-0">
-            Cetak Laporan
-        </a>
-        <a href="{{url('/show-all/permintaan')}}" class="btn btn-primary m-0 flex-grow-1 flex-md-grow-0">
-            Show All
-        </a>
-    </div>
 </div>
+
+
 <div class="tab-content" id="pills-tabContent">
     <!-- TAB PRODUKSI -->
     <div class="tab-pane fade show active" id="pills-produksi" role="tabpanel" aria-labelledby="pills-produksi-tab">
