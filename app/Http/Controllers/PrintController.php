@@ -81,8 +81,7 @@ class PrintController extends Controller
             }
 
             $productName = $order->product->name;
-            $productPriceString = $order->price; // Harga produk sebagai string
-            $productPrice = (float) str_replace(['Rp ', '.', ], '', $productPriceString); // Menghapus karakter non-numerik dan mengonversi ke float
+            $productPrice = (float) $order->effective_unit_price;
             $productSlug = $order->invoice->slug;
             $productCode = $order->product->code;
             $quantity = $order->quantity;

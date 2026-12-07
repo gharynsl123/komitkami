@@ -36,7 +36,8 @@
 
         foreach ($items as $item) {
             $quantity = intval($item->jumlah_barang);
-            $subtotal += $quantity * $item->order->product->price;
+            $price = $item->order ? (float) $item->order->effective_unit_price : 0;
+            $subtotal += $quantity * $price;
         }
     }
 @endphp
@@ -159,7 +160,7 @@
                     $qty = $item->jumlah_barang;
                     $productName = $item->order->product->name ?? '-';
                     $productTipe = $item->order->product->tipe ?? '-';
-                    $price = $item->order->product->price;
+                    $price = $item->order ? (float) $item->order->effective_unit_price : 0;
                     $amount = $qty * $price;
                 }
             @endphp

@@ -8,6 +8,10 @@ use App\Brand;
 use App\StockInProduct;
 use App\StockOutProduct;
 use App\User;
+use App\CustomerSpesialPrice;
+use App\LogWebsite;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class ProductController extends Controller
 {
@@ -64,30 +68,57 @@ class ProductController extends Controller
         return view('products.create-product', compact('brand', 'products', 'customers'));
     }
 
+    private function parseCurrencyPrice($rawPrice): float
+    {
+        $str = trim((string) $rawPrice);
+        $str = str_ireplace(['Rp', ' '], '', $str);
+        if (strpos($str, ',') !== false) {
+            $str = str_replace('.', '', $str);
+            $str = str_replace(',', '.', $str);
+        } elseif (substr_count($str, '.') > 1 || preg_match('/^\d{1,3}(\.\d{3})+$/', $str)) {
+            $str = str_replace('.', '', $str);
+        }
+        return round((float) $str, 2);
+    }
+
+    private function formatCurrencyText(float $price): string
+    {
+        return 'Rp ' . number_format($price, 2, ',', '.');
+    }
+
+    private function logSpecialPriceAction(string $action, string $message): void
+    {
+        if (Auth::check()) {
+            LogWebsite::create([
+                'users_id'   => Auth::id(),
+                'action'     => $action,
+                'keterangan' => Str::limit($message, 250),
+            ]);
+        }
+    }
+
     function store(Request $request)
     {
         $dataStore = $request->except(['customer_id', 'customer_price']);
-        
-        // Sanitize price: Remove "Rp ", dots, and change comma to dot
+
         if (isset($dataStore['price'])) {
-            $cleanPrice = str_replace(['Rp ', '.'], '', $dataStore['price']);
-            $dataStore['price'] = str_replace(',', '.', $cleanPrice);
+            $dataStore['price'] = $this->parseCurrencyPrice($dataStore['price']);
         }
-        $product = Product::create($dataStore);
+        Product::create($dataStore);
 
         return redirect('/produk')->with('success', 'Product Berhasil di tambahkan');
     }
 
     function edit($id)
     {
-        $product = Product::find($id);
+        $product = Product::with(['specialPrices.customer'])->findOrFail($id);
         $brand = Brand::all();
         $customers = User::whereHas('roles', function($q) {
             $q->where('role_name', 'Customer');
-        })->get();
+        })->orderBy('name', 'asc')->get();
+
         return view('products.edit-product', compact('product', 'brand', 'customers'));
     }
-
 
     function update(Request $request, $id)
     {
@@ -96,14 +127,115 @@ class ProductController extends Controller
         $dataUpdate = $request->except(['customer_id', 'customer_price']);
 
         if (isset($dataUpdate['price'])) {
-            $cleanPrice = str_replace(['Rp ', '.'], '', $dataUpdate['price']);
-            $dataUpdate['price'] = str_replace(',', '.', $cleanPrice);
+            $dataUpdate['price'] = $this->parseCurrencyPrice($dataUpdate['price']);
         }
 
         $product->fill($dataUpdate);
         $product->save();
 
         return redirect('/produk')->with('success', 'Product Berhasil Di Update');
+    }
+
+    public function storeSpecialPrice(Request $request, $productId)
+    {
+        $request->validate([
+            'customer_id' => 'required|exists:users,id',
+            'price'       => 'required',
+        ], [
+            'customer_id.required' => 'Customer wajib dipilih.',
+            'price.required'       => 'Harga spesial wajib diisi.',
+        ]);
+
+        $product = Product::findOrFail($productId);
+        $customer = User::findOrFail($request->customer_id);
+        $newPrice = $this->parseCurrencyPrice($request->price);
+
+        if ($newPrice < 0) {
+            return redirect()->back()->with('error', 'Harga spesial tidak boleh bernilai negatif.')->withInput();
+        }
+
+        $existing = CustomerSpesialPrice::where('product_id', $product->id)
+            ->where('customer_id', $customer->id)
+            ->first();
+
+        if ($existing) {
+            $oldPrice = (float) $existing->price;
+            $existing->update(['price' => $newPrice]);
+
+            $this->logSpecialPriceAction(
+                'UPDATE',
+                "Mengubah harga spesial customer {$customer->name} pada produk {$product->name} dari {$this->formatCurrencyText($oldPrice)} menjadi {$this->formatCurrencyText($newPrice)}"
+            );
+
+            return redirect()->to(url('/edit-products/' . $product->id) . '#special-price-section')
+                ->with('success', "Harga spesial untuk {$customer->name} berhasil diperbarui.");
+        }
+
+        CustomerSpesialPrice::create([
+            'product_id'  => $product->id,
+            'customer_id' => $customer->id,
+            'price'       => $newPrice,
+        ]);
+
+        $this->logSpecialPriceAction(
+            'CREATE',
+            "Menambahkan harga spesial customer {$customer->name} untuk produk {$product->name} sebesar {$this->formatCurrencyText($newPrice)}"
+        );
+
+        return redirect()->to(url('/edit-products/' . $product->id) . '#special-price-section')
+            ->with('success', "Harga spesial untuk {$customer->name} berhasil ditambahkan.");
+    }
+
+    public function updateSpecialPrice(Request $request, $id)
+    {
+        $request->validate([
+            'price' => 'required',
+        ], [
+            'price.required' => 'Harga spesial wajib diisi.',
+        ]);
+
+        $specialPrice = CustomerSpesialPrice::with(['product', 'customer'])->findOrFail($id);
+        $product = $specialPrice->product;
+        $customer = $specialPrice->customer;
+
+        $oldPrice = (float) $specialPrice->price;
+        $newPrice = $this->parseCurrencyPrice($request->price);
+
+        if ($newPrice < 0) {
+            return redirect()->back()->with('error', 'Harga spesial tidak boleh bernilai negatif.');
+        }
+
+        $specialPrice->update(['price' => $newPrice]);
+
+        $customerName = $customer->name ?? ('Customer #' . $specialPrice->customer_id);
+        $productName = $product->name ?? ('Product #' . $specialPrice->product_id);
+
+        $this->logSpecialPriceAction(
+            'UPDATE',
+            "Mengubah harga spesial customer {$customerName} pada produk {$productName} dari {$this->formatCurrencyText($oldPrice)} menjadi {$this->formatCurrencyText($newPrice)}"
+        );
+
+        return redirect()->to(url('/edit-products/' . $specialPrice->product_id) . '#special-price-section')
+            ->with('success', "Harga spesial untuk {$customerName} berhasil diperbarui.");
+    }
+
+    public function deleteSpecialPrice($id)
+    {
+        $specialPrice = CustomerSpesialPrice::with(['product', 'customer'])->findOrFail($id);
+        $productId = $specialPrice->product_id;
+        $productName = $specialPrice->product->name ?? ('Product #' . $productId);
+        $customerName = $specialPrice->customer->name ?? ('Customer #' . $specialPrice->customer_id);
+        $oldPrice = (float) $specialPrice->price;
+
+        $specialPrice->delete();
+
+        $this->logSpecialPriceAction(
+            'DELETE',
+            "Menghapus harga spesial customer {$customerName} pada produk {$productName} ({$this->formatCurrencyText($oldPrice)})"
+        );
+
+        return redirect()->to(url('/edit-products/' . $productId) . '#special-price-section')
+            ->with('success', "Harga spesial untuk {$customerName} berhasil dihapus.");
     }
 
     public function show($id)

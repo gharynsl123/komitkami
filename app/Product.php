@@ -25,8 +25,18 @@ class Product extends Model
         return $this->hasMany(CustomerPrice::class, 'product_id');
     }
 
+    public function specialPrices()
+    {
+        return $this->hasMany(CustomerSpesialPrice::class, 'product_id');
+    }
+
     public function getPriceForUser($userId)
     {
+        $specialPrice = $this->specialPrices()->where('customer_id', $userId)->first();
+        if ($specialPrice) {
+            return $specialPrice->price;
+        }
+
         $specificPrice = $this->customerPrices()->where('user_id', $userId)->first();
         if ($specificPrice) {
             return $specificPrice->price;

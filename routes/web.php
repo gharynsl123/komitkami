@@ -326,6 +326,11 @@ Route::put('/update-product/{id}', 'ProductController@update');
 Route::delete('/delete-product/{id}', 'ProductController@delete')->name('products.delete');
 Route::get('/products/{id}', 'ProductController@show')->name('products.show');
 
+// Customer Spesial Price Routes
+Route::post('/products/{productId}/special-prices', 'ProductController@storeSpecialPrice')->name('products.special-prices.store');
+Route::put('/special-prices/{id}', 'ProductController@updateSpecialPrice')->name('special-prices.update');
+Route::delete('/special-prices/{id}', 'ProductController@deleteSpecialPrice')->name('special-prices.delete');
+
 // Stock In Product Route
 Route::post('/store-stock-in-product/{id}', 'ProductController@storeInManual')->name('stock-in-product.manual');
 

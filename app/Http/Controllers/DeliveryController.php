@@ -377,7 +377,7 @@ class DeliveryController extends Controller
 
                     foreach ($items as $item) {
                         $quantity = (int) $item->jumlah_barang;
-                        $price = $item->order->price ?? 0;
+                        $price = $item->order ? (float) $item->order->effective_unit_price : 0;
 
                         $totalHarga += $quantity * $price;
                     }
@@ -648,7 +648,7 @@ class DeliveryController extends Controller
                         $newTotal = 0;
                         foreach ($remainingItems as $remItem) {
                             $q = (int) $remItem->jumlah_barang;
-                            $p = $remItem->order->product->price ?? 0;
+                            $p = $remItem->order ? (float) $remItem->order->effective_unit_price : 0;
                             $newTotal += ($q * $p);
                         }
                         $deliveryInvoice->total_harga = $newTotal;

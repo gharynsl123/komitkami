@@ -115,7 +115,7 @@
                                                         <td class="align-middle text-center">
                                                             <div class="d-flex align-items-center">
                                                                 <span
-                                                                    class="me-2 text-xs">@currency($order->product->price)</span>
+                                                                    class="me-2 text-xs">@currency($order->effective_unit_price)</span>
                                                             </div>
                                                         </td>
                                                         <td class="align-middle text-center">

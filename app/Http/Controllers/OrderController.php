@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Schema;
 use App\Events\OrderUpdated;
 use Illuminate\Support\Facades\Auth;
 use App\User;
@@ -13,6 +14,7 @@ use App\Product;
 use App\Laporan;
 use App\Invoice;
 use App\Formula;
+use App\CustomerSpesialPrice;
 use Carbon\Carbon;
 
 class OrderController extends Controller
@@ -59,8 +61,14 @@ class OrderController extends Controller
 
         $product = Product::all();
         $orders = Order::all();
-        
-        return view('ordering.create-order', compact('brand', 'product', 'orders', 'customers', 'allBrands', 'isCustomer'));
+        $specialPricesMap = CustomerSpesialPrice::select('product_id', 'customer_id', 'price')
+            ->get()
+            ->groupBy('product_id')
+            ->map(function ($rows) {
+                return $rows->pluck('price', 'customer_id');
+            });
+
+        return view('ordering.create-order', compact('brand', 'product', 'orders', 'customers', 'allBrands', 'isCustomer', 'specialPricesMap'));
     }
 
     function filterSelesai() {
@@ -99,20 +107,52 @@ class OrderController extends Controller
         $total_harga = $request->input('total_harga');
         $catatan = $request->input('catatan');
 
+        $hasOrderPriceColumn = Schema::hasColumn('order', 'price');
+        $productIds = is_array($product_id) ? array_values(array_filter(array_unique($product_id))) : [];
+        $productsById = Product::with(['specialPrices', 'customerPrices'])
+            ->whereIn('id', $productIds)
+            ->get()
+            ->keyBy('id');
+
         $data = [];
+        $invoiceTotal = 0;
+        $now = Carbon::now();
+
         if ($id_instansi && is_array($id_instansi)) {
             foreach ($id_instansi as $key => $instansiId) {
-                $data[] = [
+                $pid = $product_id[$key] ?? null;
+                $qty = (int) ($quantity[$key] ?? 0);
+                $productModel = $pid ? $productsById->get($pid) : null;
+
+                if ($productModel) {
+                    $unitPrice = (float) $productModel->getPriceForUser($instansiId);
+                    $lineTotal = round($unitPrice * $qty, 2);
+                } else {
+                    $lineTotal = (float) ($total_harga[$key] ?? 0);
+                    $unitPrice = $qty > 0 ? round($lineTotal / $qty, 2) : 0;
+                }
+
+                $invoiceTotal += $lineTotal;
+
+                $row = [
                     'id_user' => $instansiId,
                     'invoice_id' => $invoice->id,
-                    'product_id' => $product_id[$key] ?? null,
-                    'quantity' => $quantity[$key] ?? 0,
-                    'total_harga' => $total_harga[$key] ?? 0,
+                    'product_id' => $pid,
+                    'quantity' => $qty,
+                    'total_harga' => $lineTotal,
                     'catatan' => $catatan[$key] ?? null,
-                    'created_at' => Carbon::now(),
+                    'created_at' => $now,
+                    'updated_at' => $now,
                 ];
-            }    
+
+                if ($hasOrderPriceColumn) {
+                    $row['price'] = $unitPrice;
+                }
+
+                $data[] = $row;
+            }
             Order::insert($data);
+            $invoice->update(['total_harga' => $invoiceTotal]);
         }
 
         return redirect('/view-order')->with('success', 'Purchase Order berhasil dibuat.');
@@ -170,8 +210,7 @@ class OrderController extends Controller
             }
         
             $productName = $order->product->name;
-            $productPriceString = $order->product->price; // Harga produk sebagai string
-            $productPrice = (float) str_replace(['Rp ', '.', ], '', $productPriceString); // Menghapus karakter non-numerik dan mengonversi ke float
+            $productPrice = (float) $order->effective_unit_price;
             $productSlug = $order->invoice->slug;
             $productCode = $order->product->code;
             $quantity = $order->quantity;

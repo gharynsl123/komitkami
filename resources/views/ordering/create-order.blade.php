@@ -199,7 +199,7 @@
                         <div class="input-group input-group-outline">
                             <input required type="text" readonly class="form-control bg-light" id="price" placeholder="Rp 0">
                         </div>
-                        <small class="text-danger">* Harga termasuk PPN 11%</small>
+                        <small id="price-note" class="text-danger">* Harga termasuk PPN 11%</small>
                     </div>
 
                     {{-- Subtotal Harga --}}
@@ -309,6 +309,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const isCustomer = @json($isCustomer);
     const products = @json($product);
     const allBrands = @json($allBrands);
+    const specialPricesMap = @json($specialPricesMap ?? []);
 
     let totalHargaSemua = 0;
     let orderItems = [];
@@ -421,17 +422,30 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
+    function getEffectiveProductPrice(product, customerId) {
+        if (!product) return { price: 0, isSpecial: false };
+        const pid = String(product.id);
+        const cid = customerId ? String(customerId) : '';
+        if (cid && specialPricesMap[pid] && specialPricesMap[pid][cid] !== undefined && specialPricesMap[pid][cid] !== null) {
+            return { price: specialPricesMap[pid][cid], isSpecial: true };
+        }
+        return { price: product.price, isSpecial: false };
+    }
+
     // Handle Brand change
     $('#merek').on('change', function() {
         const selectedBrandId = $(this).val();
+        const currentCustomerId = instansiInput.value;
         $('#productSelect').empty().append('<option value="">-- Pilih Produk --</option>');
 
         if (selectedBrandId) {
             const filteredProducts = products.filter(p => p.brand_id == selectedBrandId);
             if (filteredProducts.length > 0) {
                 filteredProducts.forEach(product => {
+                    const effective = getEffectiveProductPrice(product, currentCustomerId);
                     const option = new Option(product.name, product.id);
-                    $(option).attr('data-price', product.price);
+                    $(option).attr('data-price', effective.price);
+                    $(option).attr('data-special-price', effective.isSpecial ? '1' : '0');
                     $('#productSelect').append(option);
                 });
                 $('#productSelect').prop('disabled', false);
@@ -451,12 +465,23 @@ document.addEventListener('DOMContentLoaded', function() {
     // Handle Product change
     $('#productSelect').on('change', function() {
         const selectedOption = $(this).find(':selected');
-        const rawPrice = selectedOption.data('price');
+        const rawPrice = selectedOption.attr('data-price');
+        const isSpecial = selectedOption.attr('data-special-price') === '1';
+        const priceNote = document.getElementById('price-note');
 
         if (rawPrice !== undefined && rawPrice !== '') {
             const numericPrice = parsePrice(rawPrice);
             inputPrice.value = formatCurrency(numericPrice);
             inputPrice.setAttribute('data-raw-price', numericPrice);
+            if (priceNote) {
+                if (isSpecial) {
+                    priceNote.className = 'text-info font-weight-bold';
+                    priceNote.textContent = '* Harga Spesial Customer diterapkan (termasuk PPN 11%)';
+                } else {
+                    priceNote.className = 'text-danger';
+                    priceNote.textContent = '* Harga termasuk PPN 11%';
+                }
+            }
             inputQuantity.disabled = false;
             if (!inputQuantity.value || parseInt(inputQuantity.value) < 1) {
                 inputQuantity.value = 1;
@@ -491,6 +516,11 @@ document.addEventListener('DOMContentLoaded', function() {
         inputQuantity.disabled = true;
         inputTotalHargaCalculated.value = '';
         inputTotalHargaCalculated.removeAttribute('data-raw-total');
+        const priceNote = document.getElementById('price-note');
+        if (priceNote) {
+            priceNote.className = 'text-danger';
+            priceNote.textContent = '* Harga termasuk PPN 11%';
+        }
     }
 
     function resetItemInputs() {
