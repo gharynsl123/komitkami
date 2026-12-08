@@ -17,7 +17,10 @@ use App\Inventory;
 use App\LaporanMaterialNonSpesifikasi;
 use App\SpesifikasiUjiMaterial;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Webklex\PDFMerger\Facades\PDFMergerFacade as PDFMerger;
 use Carbon\Carbon;
 
 class PengecekanMaterialController extends Controller
@@ -150,13 +153,17 @@ class PengecekanMaterialController extends Controller
             'type', 'stock_in', 'manual_report', 'inventory', 'pengambilanSampel', 'inspeksiPenerimaan', 'pengujian', 'laporanInspeksi', 'spesifikasi', 'manufacturer_id'
         ))->setPaper('A4', 'portrait');
 
-        if ($inventory->type != 'Bahan Baku') {
-            $pdfLandscape = Pdf::loadView('inventory.pengecekan-material.pdf_landscape', compact(
-                'type', 'stock_in', 'manual_report', 'inventory', 'pengambilanSampel', 'inspeksiPenerimaan', 'pengujian', 'laporanInspeksi', 'spesifikasi', 'manufacturer_id'
-            ))->setPaper('A4', 'landscape');
+        $isNonBahanBaku = strcasecmp(trim((string) $inventory->type), 'Bahan Baku') !== 0;
 
+        if ($isNonBahanBaku && $laporanInspeksi) {
             try {
-                $merger = \Webklex\PDFMerger\Facades\PDFMergerFacade::init();
+                File::ensureDirectoryExists(storage_path('tmp'));
+
+                $pdfLandscape = Pdf::loadView('inventory.pengecekan-material.pdf_landscape', compact(
+                    'type', 'stock_in', 'manual_report', 'inventory', 'pengambilanSampel', 'inspeksiPenerimaan', 'pengujian', 'laporanInspeksi', 'spesifikasi', 'manufacturer_id'
+                ))->setPaper('A4', 'landscape');
+
+                $merger = PDFMerger::init();
                 $merger->addString($pdfPortrait->output(), 'all');
                 $merger->addString($pdfLandscape->output(), 'all');
                 $merger->merge();
@@ -165,7 +172,12 @@ class PengecekanMaterialController extends Controller
                     'Content-Type' => 'application/pdf',
                     'Content-Disposition' => 'inline; filename="' . $fileName . '"'
                 ]);
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
+                Log::error('Gagal menggabungkan PDF landscape pengecekan material: ' . $e->getMessage(), [
+                    'id' => $id,
+                    'type' => $type,
+                    'inventory_type' => $inventory->type ?? null,
+                ]);
                 return $pdfPortrait->stream($fileName);
             }
         }
@@ -383,68 +395,14 @@ class PengecekanMaterialController extends Controller
             }
         }
 
-        if($request->has('parameter')){
-            $existingDetails = PmLaporanInspeksiDetail::where('pm_laporan_inspeksi_id', $laporan->id)->get();
-            $existingById = $existingDetails->keyBy('id');
-            $existingByIndex = $existingDetails->values();
+        $this->syncLaporanInspeksiDetails($request, $laporan);
 
-            $hasilKemasAll = $request->hasil_kemas;
-            $hasilKemasValues = is_array($hasilKemasAll) ? array_values($hasilKemasAll) : [];
-
-            $persyaratanAll = $request->persyaratan;
-            $persyaratanValues = is_array($persyaratanAll) ? array_values($persyaratanAll) : [];
-
-            $hasilAtasAll = $request->hasil_atas;
-            $hasilAtasValues = is_array($hasilAtasAll) ? array_values($hasilAtasAll) : [];
-
-            $hasilTengahAll = $request->hasil_tengah;
-            $hasilTengahValues = is_array($hasilTengahAll) ? array_values($hasilTengahAll) : [];
-
-            $hasilBawahAll = $request->hasil_bawah;
-            $hasilBawahValues = is_array($hasilBawahAll) ? array_values($hasilBawahAll) : [];
-
-            $hasilInspeksiAll = $request->hasil_inspeksi;
-            $hasilInspeksiValues = is_array($hasilInspeksiAll) ? array_values($hasilInspeksiAll) : [];
-
-            $detailIdAll = $request->detail_id;
-            $detailIdValues = is_array($detailIdAll) ? array_values($detailIdAll) : [];
-
-            $loopIdx = 0;
-            foreach($request->parameter as $key => $param) {
-                $detailId = $detailIdAll[$key] ?? ($detailIdValues[$loopIdx] ?? null);
-
-                $detail = null;
-                if ($detailId && $existingById->has($detailId)) {
-                    $detail = $existingById->get($detailId);
-                } elseif ($existingByIndex->has($loopIdx)) {
-                    $detail = $existingByIndex->get($loopIdx);
-                }
-
-                $detailData = [
-                    'parameter' => $param,
-                    'persyaratan' => $persyaratanAll[$key] ?? ($persyaratanValues[$loopIdx] ?? null),
-                    'hasil_atas' => $hasilAtasAll[$key] ?? ($hasilAtasValues[$loopIdx] ?? null),
-                    'hasil_tengah' => $hasilTengahAll[$key] ?? ($hasilTengahValues[$loopIdx] ?? null),
-                    'hasil_bawah' => $hasilBawahAll[$key] ?? ($hasilBawahValues[$loopIdx] ?? null),
-                    'hasil_json' => $hasilKemasAll[$key] ?? ($hasilKemasValues[$loopIdx] ?? null),
-                    'hasil_inspeksi' => $hasilInspeksiAll[$key] ?? ($hasilInspeksiValues[$loopIdx] ?? null),
-                ];
-
-                if ($detail) {
-                    $detail->update($detailData);
-                } else {
-                    $detailData['pm_laporan_inspeksi_id'] = $laporan->id;
-                    PmLaporanInspeksiDetail::create($detailData);
-                }
-                $loopIdx++;
-            }
-        }
         return back()->with('success', 'Data Laporan Inspeksi berhasil disimpan.');
     }
 
     public function updateLaporanInspeksi(Request $request, $id) {
         $laporan = PmLaporanInspeksi::findOrFail($id);
-        $laporan->update([
+        $updateData = [
             'tanggal_efektif' => $request->tanggal_efektif,
             'tanggal_inspeksi' => $request->tanggal_inspeksi,
             'jumlah_material' => $request->jumlah_material,
@@ -453,9 +411,12 @@ class PengecekanMaterialController extends Controller
             'disetujui_oleh' => $request->disetujui_oleh,
             'diinspeksi_oleh' => $request->diinspeksi_oleh,
             'diperiksa_oleh' => $request->diperiksa_oleh,
-            'kesimpulan' => $request->kesimpulan,
             'catatan' => $request->catatan,
-        ]);
+        ];
+        if ($request->has('kesimpulan')) {
+            $updateData['kesimpulan'] = $request->kesimpulan;
+        }
+        $laporan->update($updateData);
 
         if ($request->filled('stock_in_id') && $request->type == 'stock_in') {
             $stockIn = StockIn::find($request->stock_in_id);
@@ -465,11 +426,62 @@ class PengecekanMaterialController extends Controller
             }
         }
 
-        if($request->has('parameter')){
-            $existingDetails = PmLaporanInspeksiDetail::where('pm_laporan_inspeksi_id', $id)->get();
-            $existingById = $existingDetails->keyBy('id');
-            $existingByIndex = $existingDetails->values();
+        $this->syncLaporanInspeksiDetails($request, $laporan);
 
+        return back()->with('success', 'Data Laporan Inspeksi berhasil diupdate.');
+    }
+
+    private function syncLaporanInspeksiDetails(Request $request, PmLaporanInspeksi $laporan): void {
+        $existingDetails = PmLaporanInspeksiDetail::where('pm_laporan_inspeksi_id', $laporan->id)->get();
+        $existingById = $existingDetails->keyBy('id');
+        $existingByIndex = $existingDetails->values();
+
+        if ($request->filled('details_json')) {
+            $decodedDetails = json_decode($request->input('details_json'), true);
+            if (is_array($decodedDetails)) {
+                foreach ($decodedDetails as $loopIdx => $row) {
+                    if (!is_array($row)) {
+                        continue;
+                    }
+                    $detailId = $row['detail_id'] ?? null;
+                    $detail = null;
+                    if ($detailId && $existingById->has($detailId)) {
+                        $detail = $existingById->get($detailId);
+                    } elseif ($existingByIndex->has($loopIdx)) {
+                        $detail = $existingByIndex->get($loopIdx);
+                    }
+
+                    $normalizeEmpty = function ($val) {
+                        return $val === '' ? null : $val;
+                    };
+
+                    $hasilKemas = null;
+                    if (isset($row['hasil_kemas']) && is_array($row['hasil_kemas'])) {
+                        $hasilKemas = array_map($normalizeEmpty, array_values($row['hasil_kemas']));
+                    }
+
+                    $detailData = [
+                        'parameter' => $normalizeEmpty($row['parameter'] ?? null),
+                        'persyaratan' => $normalizeEmpty($row['persyaratan'] ?? null),
+                        'hasil_atas' => $normalizeEmpty($row['hasil_atas'] ?? null),
+                        'hasil_tengah' => $normalizeEmpty($row['hasil_tengah'] ?? null),
+                        'hasil_bawah' => $normalizeEmpty($row['hasil_bawah'] ?? null),
+                        'hasil_json' => $hasilKemas,
+                        'hasil_inspeksi' => $normalizeEmpty($row['hasil_inspeksi'] ?? null),
+                    ];
+
+                    if ($detail) {
+                        $detail->update($detailData);
+                    } else {
+                        $detailData['pm_laporan_inspeksi_id'] = $laporan->id;
+                        PmLaporanInspeksiDetail::create($detailData);
+                    }
+                }
+                return;
+            }
+        }
+
+        if ($request->has('parameter')) {
             $hasilKemasAll = $request->hasil_kemas;
             $hasilKemasValues = is_array($hasilKemasAll) ? array_values($hasilKemasAll) : [];
 
@@ -492,7 +504,7 @@ class PengecekanMaterialController extends Controller
             $detailIdValues = is_array($detailIdAll) ? array_values($detailIdAll) : [];
 
             $loopIdx = 0;
-            foreach($request->parameter as $key => $param) {
+            foreach ($request->parameter as $key => $param) {
                 $detailId = $detailIdAll[$key] ?? ($detailIdValues[$loopIdx] ?? null);
 
                 $detail = null;
@@ -521,7 +533,6 @@ class PengecekanMaterialController extends Controller
                 $loopIdx++;
             }
         }
-        return back()->with('success', 'Data Laporan Inspeksi berhasil diupdate.');
     }
 
     public function createNonSpesifikasi() {

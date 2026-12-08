@@ -140,7 +140,7 @@
                 <!-- Tab Manual -->
                 <div class="tab-pane fade" id="manual" role="tabpanel" aria-labelledby="manual-tab">
                     <div class="table-responsive">
-                        <table class="table table-bordered border table-hover text-nowrap align-middle dataTableManual"
+                        <table class="table table-riwayat mb-0 align-middle dataTableManual"
                             style="width: 100%;">
                             <thead>
                                 <tr>
@@ -180,10 +180,10 @@
                         </table>
                     </div>
                 </div>
-                <!-- Tab Manual -->
+                <!-- Tab Non Spesifikasi -->
                 <div class="tab-pane fade" id="nonspesifikasi" role="tabpanel" aria-labelledby="nonspesifikasi-tab">
                     <div class="table-responsive">
-                        <table class="table table-bordered border table-hover text-nowrap align-middle dataTableManual"
+                        <table class="table table-riwayat mb-0 align-middle dataTableManual"
                             style="width: 100%;">
                             <thead>
                                 <tr>

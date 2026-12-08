@@ -157,8 +157,11 @@
         }
     @endphp
 
+    @php $hasRenderedSection = false; @endphp
+
     <!-- 1. INSPEKSI PENERIMAAN -->
     @if($isBahanBaku || $inspeksiPenerimaan)
+        @php $hasRenderedSection = true; @endphp
         <div class="header mb-2">
             @if($logo)
                 <img src="{{ $logo }}" alt="Logo" style="height: 80px;">
@@ -279,12 +282,12 @@
         </table>
     @endif
 
-    @if($isBahanBaku)
-        <div class="page-break"></div>
-    @endif
-
     <!-- 2. PENGAMBILAN SAMPEL MATERIAL -->
     @if($pengambilanSampel)
+        @if($hasRenderedSection)
+            <div class="page-break"></div>
+        @endif
+        @php $hasRenderedSection = true; @endphp
         <div class="header mb-2">
             @if($logo)
                 <img src="{{ $logo }}" alt="Logo" style="height: 80px;">
@@ -402,7 +405,6 @@
                 </td>
             </tr>
         </table>
-        <div class="page-break"></div>
     @endif
 
 
@@ -420,6 +422,10 @@
         <!-- 3. LAPORAN INSPEKSI RAW MATERIAL -->
 
         @if($laporanInspeksi)
+            @if($hasRenderedSection)
+                <div class="page-break"></div>
+            @endif
+            @php $hasRenderedSection = true; @endphp
             <div class="header mb-2">
                 @if($logo)
                     <img src="{{ $logo }}" alt="Logo" style="height: 80px;">
@@ -550,16 +556,16 @@
             <div class="mt-3">
                 <strong>Catatan :</strong> {{ $laporanInspeksi->catatan ?? '-' }}
             </div>
-
-            @if($isBahanBaku)
-                <div class="page-break"></div>
-            @endif
         @endif
 
 
         <!-- 4. FORM PENGUJIAN BAHAN BAKU -->
 
         @if($pengujian)
+            @if($hasRenderedSection)
+                <div class="page-break"></div>
+            @endif
+            @php $hasRenderedSection = true; @endphp
             <div class="header mb-2">
                 @if($logo)
                     <img src="{{ $logo }}" alt="Logo" style="height: 80px;">
@@ -656,6 +662,10 @@
         <!-- 4. FORM PENGUJIAN BAHAN KEMAS -->
 
         @if($pengujian)
+            @if($hasRenderedSection)
+                <div class="page-break"></div>
+            @endif
+            @php $hasRenderedSection = true; @endphp
             <div class="header mb-2">
                 @if($logo)
                     <img src="{{ $logo }}" alt="Logo" style="height: 80px;">

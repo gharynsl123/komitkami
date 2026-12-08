@@ -1,11 +1,12 @@
 <section class="form-section"
     data-title="Laporan Inspeksi @if($inventory->type == 'Bahan Baku') Raw Material @else Material Packaging @endif">
-    <form action="{{ $laporanInspeksi ? url('/update-laporan-inspeksi/' . $laporanInspeksi->id) : url('/store-laporan-inspeksi') }}" method="post" class="editable-form"
+    <form id="form-laporan-inspeksi" action="{{ $laporanInspeksi ? url('/update-laporan-inspeksi/' . $laporanInspeksi->id) : url('/store-laporan-inspeksi') }}" method="post" class="editable-form"
         data-update-url="{{ url('/update-laporan-inspeksi/' . ($laporanInspeksi->id ?? '')) }}">
         @csrf
         @if($laporanInspeksi)
             @method('PUT')
         @endif
+        <input type="hidden" name="details_json" id="laporan_inspeksi_details_json" value="">
         <div class="card p-3">
             <input type="hidden" name="type" value="{{ $type ?? 'stock_in' }}">
             @if(isset($type) && $type == 'manual')
@@ -86,7 +87,7 @@
                         }
                     @endphp
                     <div class="input-group input-group-outline">
-                        <input type="number" step="any" id="jumlah_material" name="jumlah_material" 
+                        <input type="number" step="any" id="jumlah_material" name="jumlah_material"
                             value="{{ $defaultJumlahMaterial }}"
                             class="form-control border border-1 py-2 px-2" readonly placeholder="Contoh: 10 atau 10.5">
                         <span class="input-group-text bg-light text-muted p-2 border border-1" id="label-satuan-material">Unit</span>
@@ -332,4 +333,64 @@
             $('#label-satuan-material').text('Gram'); // default jika ada tipe lain
         }
     });
+
+    (function () {
+        const formLaporan = document.getElementById('form-laporan-inspeksi');
+        if (!formLaporan) return;
+
+        formLaporan.addEventListener('submit', function () {
+            const hiddenJson = document.getElementById('laporan_inspeksi_details_json');
+            const rows = formLaporan.querySelectorAll('#table-laporan-inspeksi tbody tr');
+            if (!hiddenJson || rows.length === 0) return;
+
+            const details = [];
+            rows.forEach(function (tr) {
+                const paramInput = tr.querySelector('input[name^="parameter["], input[data-orig-name^="parameter["]');
+                if (!paramInput) return;
+
+                const detailIdInput = tr.querySelector('input[name^="detail_id["], input[data-orig-name^="detail_id["]');
+                const reqInput = tr.querySelector('input[name^="persyaratan["], input[data-orig-name^="persyaratan["]');
+                const hasilAtasInput = tr.querySelector('input[name^="hasil_atas["], input[data-orig-name^="hasil_atas["]');
+                const hasilTengahInput = tr.querySelector('input[name^="hasil_tengah["], input[data-orig-name^="hasil_tengah["]');
+                const hasilBawahInput = tr.querySelector('input[name^="hasil_bawah["], input[data-orig-name^="hasil_bawah["]');
+                const hasilInspeksiSelect = tr.querySelector('select[name^="hasil_inspeksi["], select[data-orig-name^="hasil_inspeksi["]');
+                const hasilKemasFields = tr.querySelectorAll(
+                    'input[name^="hasil_kemas["], select[name^="hasil_kemas["], input[data-orig-name^="hasil_kemas["], select[data-orig-name^="hasil_kemas["]'
+                );
+
+                let hasilKemas = null;
+                if (hasilKemasFields.length > 0) {
+                    hasilKemas = [];
+                    hasilKemasFields.forEach(function (field) {
+                        hasilKemas.push(field.value);
+                    });
+                }
+
+                details.push({
+                    detail_id: detailIdInput ? detailIdInput.value : null,
+                    parameter: paramInput.value,
+                    persyaratan: reqInput ? reqInput.value : null,
+                    hasil_atas: hasilAtasInput ? hasilAtasInput.value : null,
+                    hasil_tengah: hasilTengahInput ? hasilTengahInput.value : null,
+                    hasil_bawah: hasilBawahInput ? hasilBawahInput.value : null,
+                    hasil_kemas: hasilKemas,
+                    hasil_inspeksi: hasilInspeksiSelect ? hasilInspeksiSelect.value : null,
+                });
+            });
+
+            hiddenJson.value = JSON.stringify(details);
+            hiddenJson.disabled = false;
+
+            formLaporan.querySelectorAll('#table-laporan-inspeksi input[name], #table-laporan-inspeksi select[name]').forEach(function (el) {
+                el.setAttribute('data-orig-name', el.getAttribute('name'));
+                el.removeAttribute('name');
+            });
+        });
+
+        window.addEventListener('pageshow', function () {
+            formLaporan.querySelectorAll('#table-laporan-inspeksi [data-orig-name]').forEach(function (el) {
+                el.setAttribute('name', el.getAttribute('data-orig-name'));
+            });
+        });
+    })();
 </script>

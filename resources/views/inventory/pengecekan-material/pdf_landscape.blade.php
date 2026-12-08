@@ -219,13 +219,13 @@
                     <td>Nama Produsen</td>
                     <td>: {{ $mfgName }}</td>
                     <td>Negara Asal Material</td>
-                    <td>: {{ $inspeksiPenerimaan->negara_asal ?? $mfgAddress ?? '-' }}</td>
+                    <td>: {{ ($inspeksiPenerimaan->negara_asal ?? null) ?: ($mfgAddress ?? '-') }}</td>
                 </tr>
                 <tr>
                     <td>Kode Material</td>
                     <td>: <span style="{{ $getResizableStyle($inventory->code) }}">{{ $inventory->code }}</span></td>
                     <td>Tanggal Kedatangan</td>
-                    <td>: {{ $tanggal_kedatangan ? $tanggal_kedatangan->format('d-m-Y') : '-' }}</td>
+                    <td>: {{ $formatDate($tanggal_kedatangan) }}</td>
                     <td>Tanggal Inspeksi</td>
                     <td>: {{ $formatDate($laporanInspeksi->tanggal_inspeksi) }}</td>
                 </tr>
