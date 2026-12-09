@@ -284,11 +284,11 @@
             <td class="kop-sign-cell" style="width: 29%;">
                 <div class="sign-role-label">Disusun Oleh :</div>
                 <div class="sign-image-box">
-                    <img src="{{ public_asset('images/yuni.png') }}" alt="Signature Disusun Oleh">
+                    <img src="{{ public_asset('images/dewi.png') }}" alt="Signature Disusun Oleh">
                 </div>
                 <div class="sign-identity">
-                    Nama : Dewi Dawi<br>
-                    Jabatan : Pengendali Dokumen
+                    Nama : Dewi Julinah Ningsih<br>
+                    Jabatan : Supply Chain
                 </div>
             </td>
             <td class="kop-sign-cell" style="width: 37%;">
