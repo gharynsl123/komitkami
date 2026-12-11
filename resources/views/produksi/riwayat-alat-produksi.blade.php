@@ -38,6 +38,19 @@
     }
     .dataTables_wrapper .dataTables_filter input:focus { border-color: #e91e63 !important; }
     .dataTables_wrapper .dataTables_info, .dataTables_wrapper .dataTables_paginate { margin-top: 14px !important; font-size: 0.875rem; }
+
+    /* Konsistensi tinggi filter Select2 dan input bulan */
+    .filter-card .select2-container--bootstrap-5 .select2-selection--single {
+        min-height: 40px;
+        padding: 6px 10px;
+        border: 1px solid #dee2e6;
+        display: flex;
+        align-items: center;
+        font-size: 0.875rem;
+    }
+    .filter-card .filter-control {
+        height: 40px;
+    }
 </style>
 
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -47,11 +60,11 @@
     </div>
 </div>
 
-<div class="card p-3 shadow-sm border-0 mb-3">
+<div class="card p-3 shadow-sm border-0 mb-3 filter-card">
     <div class="row align-items-end g-3">
-        <div class="col-md-5">
-            <label class="form-label text-sm font-weight-bold text-secondary mb-1">Pilih Nama Alat</label>
-            <select name="nama_alat" id="alat-select" class="form-select px-2 py-2 border">
+        <div class="col-md-4">
+            <label for="alat-select" class="form-label text-sm font-weight-bold text-secondary mb-1">Pilih Nama Alat</label>
+            <select name="nama_alat" id="alat-select" class="form-select px-2 py-2 border filter-control">
                 <option value="">-- Pilih alat --</option>
                 <optgroup label="Mesin">
                     <option value="Mesin Mixing 1">Mesin Mixing 1</option>
@@ -67,12 +80,17 @@
                 </optgroup>
             </select>
         </div>
-        <div class="col-md-4">
-            <label class="form-label text-sm font-weight-bold text-secondary mb-1">Pilih Bulan</label>
-            <input type="month" name="date" id="dateTime" class="form-control border px-2 py-2">
+        <div class="col-md-3">
+            <label for="dateTime" class="form-label text-sm font-weight-bold text-secondary mb-1">Pilih Bulan</label>
+            <input type="month" name="date" id="dateTime" class="form-control border px-2 py-2 filter-control">
+        </div>
+        <div class="col-md-2">
+            <button type="button" id="btn-reset-filter" class="btn btn-outline-secondary btn-sm mb-0 w-100 filter-control d-flex align-items-center justify-content-center">
+                <i class="material-icons text-sm align-middle me-1">refresh</i> Reset
+            </button>
         </div>
         <div class="col-md-3">
-            <button id="btn-print" class="btn bg-gradient-secondary btn-sm mb-0 w-100">
+            <button type="button" id="btn-print" class="btn bg-gradient-secondary btn-sm mb-0 w-100 filter-control d-flex align-items-center justify-content-center">
                 <i class="material-icons text-sm align-middle me-1">print</i> Print Checklist
             </button>
         </div>
@@ -92,67 +110,100 @@
                     <th>Keterangan</th>
                 </tr>
             </thead>
-                <tbody>
-                    @forelse($riwayatAlat->reverse() as $riwayat)
+            <tbody>
+                @foreach($riwayatAlat->reverse() as $riwayat)
                     @php
-                        $clean = preg_replace('/\s*\([^)]*\)/', '', $riwayat->produksi->product->name);
-                        $clean = preg_replace('/\s*\d.*$/', '', $clean);
+                        $productName = optional(optional($riwayat->produksi)->product)->name ?? '-';
+                        $clean = preg_replace('/\s*\([^)]*\)/', '', $productName);
+                        $clean = trim(preg_replace('/\s*\d.*$/', '', $clean));
+                        $diperiksa = trim((string) ($riwayat->diperiksa_oleh ?? ''));
+                        $isUnchecked = $diperiksa === ''
+                            || strcasecmp($diperiksa, 'Belum Diperiksa. Segera lapor ke QC') === 0
+                            || strcasecmp($diperiksa, 'Belum Di periksa. Segera lapor ke QC') === 0;
+                        $tanggalDisplay = $riwayat->created_at ? $riwayat->created_at->format('d-m-Y') : '-';
+                        $bulanKey = $riwayat->created_at ? $riwayat->created_at->format('Y-m') : '';
+                        $alatKey = trim((string) ($riwayat->nama_alat ?? ''));
                     @endphp
-                    <tr>
-                        <td class="text-center font-weight-bold" style="white-space: nowrap;">{{ $riwayat->created_at->format('d-m-Y') }}</td>
-                        <td class="font-weight-bold">{{ $clean }}</td>
+                    <tr data-alat="{{ $alatKey }}" data-bulan="{{ $bulanKey }}">
+                        <td class="text-center font-weight-bold" style="white-space: nowrap;">{{ $tanggalDisplay }}</td>
+                        <td class="font-weight-bold">{{ $clean !== '' ? $clean : '-' }}</td>
                         <td class="text-center">
-                            <span class="badge bg-light text-dark border font-monospace px-2 py-1 font-weight-bold" style="font-size: 12.5px;">{{ $riwayat->produksi->batch_number }}</span>
+                            <span class="badge bg-light text-dark border font-monospace px-2 py-1 font-weight-bold" style="font-size: 12.5px;">{{ optional($riwayat->produksi)->batch_number ?? '-' }}</span>
                         </td>
-                        <td>{{ $riwayat->dibersihkan_oleh }}</td>
-                        <td>{{ $riwayat->diperiksa_oleh === "Belum Di periksa. Segera lapor ke QC" ? '-' : ($riwayat->diperiksa_oleh ?? '-') }}</td>
-                        <td>{{ $riwayat->nama_alat }}</td>
+                        <td>{{ $riwayat->dibersihkan_oleh ?? '-' }}</td>
+                        <td>{{ $isUnchecked ? '-' : $diperiksa }}</td>
+                        <td>{{ $alatKey !== '' ? $alatKey : '-' }}</td>
                     </tr>
-                    @empty
-                    <tr>
-                        <td colspan="6" class="text-center py-4 text-muted">
-                            <i class="material-icons text-secondary d-block mb-1" style="font-size: 2rem;">inventory_2</i>
-                            Belum ada riwayat alat produksi
-                        </td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                @endforeach
+            </tbody>
+        </table>
     </div>
 </div>
 
+<link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
+
 <script>
-document.getElementById('btn-print').addEventListener('click', function() {
-    let alat = document.getElementById('alat-select').value;
-    let bulan = document.getElementById('dateTime').value;
-
-    // arahkan ke route dengan query string
-    window.open(`/riwayat-alat/print?alat=${alat}&bulan=${bulan}`, '_blank');
-});
-
 document.addEventListener('DOMContentLoaded', function() {
-    // Init select2
-    $('#alat-select').select2({
-        theme: 'bootstrap-5',
-        placeholder: '-- pilih alat --',
-        width: '100%',
-        allowClear: true
+    const alatSelectEl = document.getElementById('alat-select');
+    const dateTimeEl = document.getElementById('dateTime');
+    const resetBtn = document.getElementById('btn-reset-filter');
+    const printBtn = document.getElementById('btn-print');
 
+    if (printBtn) {
+        printBtn.addEventListener('click', function() {
+            const alat = alatSelectEl ? alatSelectEl.value : '';
+            const bulan = dateTimeEl ? dateTimeEl.value : '';
+            window.open(`/riwayat-alat/print?alat=${encodeURIComponent(alat)}&bulan=${encodeURIComponent(bulan)}`, '_blank');
+        });
+    }
+
+    if ($.fn.select2) {
+        $('#alat-select').select2({
+            theme: 'bootstrap-5',
+            placeholder: '-- Pilih alat --',
+            width: '100%',
+            allowClear: true
+        });
+    }
+
+    // Filter kustom DataTables berbasis data-alat dan data-bulan (yyyy-mm)
+    $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
+        if (!settings.nTable || settings.nTable.id !== 'dataTable') {
+            return true;
+        }
+
+        const selectedAlat = ($('#alat-select').val() || '').trim();
+        const selectedMonth = ($('#dateTime').val() || '').trim();
+
+        const rowNode = settings.aoData[dataIndex] && settings.aoData[dataIndex].nTr;
+        if (!rowNode) {
+            return true;
+        }
+
+        const rowAlat = (rowNode.getAttribute('data-alat') || '').trim();
+        const rowBulan = (rowNode.getAttribute('data-bulan') || '').trim();
+
+        if (selectedAlat && rowAlat.toLowerCase() !== selectedAlat.toLowerCase()) {
+            return false;
+        }
+        if (selectedMonth && rowBulan !== selectedMonth) {
+            return false;
+        }
+
+        return true;
     });
 
-    // Init DataTable
-    let table = $('#dataTable').DataTable({
+    const table = $('#dataTable').DataTable({
         paging: true,
         searching: true,
         info: true,
         lengthChange: false,
         pageLength: 10,
         ordering: false,
-        order: [[0, 'desc']],
         language: {
             search: "",
             searchPlaceholder: "Cari riwayat alat...",
+            emptyTable: "Belum ada riwayat alat produksi",
             zeroRecords: "Tidak ada data yang ditemukan",
             info: "Menampilkan _START_ sampai _END_ dari _TOTAL_ data",
             infoEmpty: "Menampilkan 0 hingga 0 dari 0 entri",
@@ -160,30 +211,23 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-
-    // Filter berdasarkan Nama Alat (kolom ke-6 → index 5)
-    $('#alat-select').on('change', function () {
-        let value = this.value;
-        table.column(5).search(value ? '^' + value + '$' : '', true, false).draw();
+    $('#alat-select').on('change select2:select select2:clear', function() {
+        table.draw();
     });
 
-    // Filter berdasarkan Bulan (kolom ke-1 → index 0)
-    $('#dateTime').on('change', function () {
-        let selectedMonth = this.value; // format yyyy-mm
-        if (selectedMonth) {
-            table.column(0).search('^' + selectedMonth, true, false).draw();
-        } else {
-            table.column(0).search('').draw();
-        }
+    $('#dateTime').on('change input', function() {
+        table.draw();
     });
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', function() {
+            $('#alat-select').val('').trigger('change');
+            if (dateTimeEl) {
+                dateTimeEl.value = '';
+            }
+            table.search('').draw();
+        });
+    }
 });
 </script>
-
-<!-- CSS -->
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-<link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css"
-    rel="stylesheet" />
-
-<!-- JS -->
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 @endsection

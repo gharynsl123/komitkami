@@ -103,6 +103,10 @@ class PengecekanMaterialController extends Controller
     }
 
     public function printReport(Request $request, $id) {
+        set_time_limit(120); // naikkan ke 120 detik (atau 0 untuk unlimited)
+        ini_set('memory_limit', '512M'); // opsional jika data/gambar besar
+
+
         $type = $request->query('type', 'stock_in');
         $stock_in = null;
         $manual_report = null;

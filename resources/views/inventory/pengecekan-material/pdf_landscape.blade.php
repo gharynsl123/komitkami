@@ -1,7 +1,7 @@
 @php
     $master = $type == 'manual' ? $manual_report : $stock_in;
 
-    // Fallbacks for manual report 
+    // Fallbacks for manual report
     $tanggal_ed = $type == 'manual' ? $master->expired_date : $master->tanggal_ed;
     $vendor = $type == 'manual' ? '-' : $master->vendor;
     $stok = $type == 'manual' ? 0 : $master->stok;
@@ -173,7 +173,7 @@
                     }
                 }
             }
-            
+
             $chunkSize = 20;
             $totalChunks = ceil($numSamples / $chunkSize);
             if ($totalChunks == 0) $totalChunks = 1;
@@ -309,18 +309,18 @@
 
             <table class="w-100 mt-4" style="border-collapse: collapse;">
                 <tr>
-                    <td style="width: 50%; border: 0px solid #000; padding: 10px; vertical-align: top; height: 60px;">
+                    <td style="width: 50%; border: 0px solid #000; padding: 5px; vertical-align: top; height: 60px;">
                         <strong>Diinspeksi Oleh :</strong><br><br><br>
                         {{ $laporanInspeksi->diinspeksi_oleh ?? '-' }}<br><br>
                         <strong>Tanggal :</strong> {{ $formatDate($laporanInspeksi->tanggal_inspeksi) }}
                     </td>
-                    <td style="width: 50%; border: 0px solid #000; padding: 10px; vertical-align: top; height: 60px;">
+                    <td style="width: 50%; border: 0px solid #000; padding: 5px; vertical-align: top; height: 60px;">
                         <strong>Diperiksa Oleh :</strong><br><br><br><br><br>
                         <strong>Tanggal :</strong>
                     </td>
                 </tr>
                 <tr>
-                    <td colspan="2" style="border: 0px solid #000; padding: 10px;">
+                    <td colspan="2" style="border: 0px solid #000; padding: 5px;">
                         <strong>Kesimpulan :</strong> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
                         [ <span class="checkbox {{ ($laporanInspeksi->kesimpulan == 'Release') ? 'checked' : '' }}" style="border:none;"></span> ] Diterima/ Released
                         &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
@@ -330,7 +330,7 @@
                     </td>
                 </tr>
                 <tr>
-                    <td colspan="2" style="border: 0px dashed #000; padding: 10px; height: 40px; vertical-align: top;">
+                    <td colspan="2" style="border: 0px dashed #000; padding: 5px; height: 40px; vertical-align: top;">
                         <strong>Catatan :</strong> {{ $laporanInspeksi->catatan ?? '-' }}
                     </td>
                 </tr>

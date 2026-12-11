@@ -395,6 +395,6 @@ Route::put('/orders/{id}', 'LaporanController@updateConfirmation')->name('orders
 Route::get('/uji-mikrobiologi', 'MikrobiologiController@index');
 Route::post('/uji-mikrobiologi/store', 'MikrobiologiController@store')->name('mikrobiologi.store');
 Route::put('/proses-uji-mikroba/{batch_number}', 'MikrobiologiController@updateProses')->name('mikrobiologi.update-proses');
-Route::get('/proses-uji-mikroba/{batch_number}', 'MikrobiologiController@proses')->name('mikrobiologi.proses');
+Route::get('/proses-uji-mikroba/{batch_number}', 'MikrobiologiController@proses');
 Route::get('/print-laporan-mikrobiologi/{batch_number}', 'MikrobiologiController@printLaporan')->name('mikrobiologi.print');
 Route::get('/print-laporan-mikrobiologi-manual/{id}', 'MikrobiologiController@printLaporanManual')->name('mikrobiologi.print-manual');

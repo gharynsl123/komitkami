@@ -332,6 +332,9 @@ class PrintController extends Controller
     }
 
     public function printRiwayatAlat(Request $request) {
+        ini_set('memory_limit', '512M');
+        ini_set('max_execution_time', '300');
+
         $alat  = $request->input('alat');
         $bulan = $request->input('bulan');
 
@@ -392,23 +395,20 @@ class PrintController extends Controller
             return $alat;
         });
 
-        $rowsPerPage = 28;
-        $chunks = $riwayatAlat->chunk($rowsPerPage);
-
-        // if no data, add an empty chunk to show one page with blanks
-        if ($chunks->isEmpty()) {
-            $chunks = collect([collect([])]);
-        }
-
-        // Kirim ke view PDF
-        $pdf = Pdf::loadView('print.print-checklist-alat', [
-            'chunks'       => $chunks,
-            'alat'         => $alat,
-            'bulan'        => $bulan,
-            'rowsPerPage'  => $rowsPerPage,
-        ])->setPaper('A4', 'portrait');
-
-        return $pdf->stream('Checklist-Alat.pdf');
+        return $this->streamFullPageTablePdf(
+            'print.print-checklist-alat',
+            [
+                'riwayatAlat' => $riwayatAlat,
+                'alat'        => $alat,
+                'bulan'       => $bulan,
+            ],
+            6,
+            str_contains(strtolower($alat), 'mesin')
+                ? 'Cleaning Record ' . $alat . ' Produksi.pdf'
+                : (str_contains(strtolower($alat), 'tangki')
+                    ? 'Cleaning Record Alat ' . $alat . ' Produksi.pdf'
+                    : 'Cleaning Record Mesin Dan Alat Produksi ' . $alat . '.pdf')
+        );
     }
 
     // coba update server
@@ -619,19 +619,59 @@ class PrintController extends Controller
     }
 
     public function catatanBatchProduksi() {
-        $produksi = Produksi::orderBy('tanggal_produksi', 'asc')->get();
+        ini_set('memory_limit', '512M');
+        ini_set('max_execution_time', '300');
 
-        $rowsPerPage = 23;
-        $chunks = $produksi->chunk($rowsPerPage);
+        $rawProduksi = Produksi::select('id', 'product_id', 'batch_number', 'batch_size', 'tanggal_produksi', 'tanggal_expired')
+            ->with([
+                'product:id,name',
+                'produkJadi:id,produksi_id,nilai_actual',
+            ])
+            ->orderBy('tanggal_produksi', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
 
-        $pdf = Pdf::loadView('print.print-catatan-batch-produksi', [
-            'chunks' => $chunks,
-            'rowsPerPage' => $rowsPerPage
-        ]);
+        $produksiList = $rawProduksi->map(function ($item) {
+            $clearName = preg_replace('/\s*\([^)]*\)/', '', optional($item->product)->name ?? '-');
+            $clearName = trim($clearName);
+            if (str_contains($clearName, 'KOMITKAMI NBF')) {
+                $clearName = str_replace('KOMITKAMI', 'KING', $clearName);
+            }
 
-        return $pdf->stream('Catatan-Batch-Produksi.pdf', [
-            'Content-Type' => 'application/pdf'
-        ]);
+            $batchSize = trim((string) ($item->batch_size ?? ''));
+            $kapasitas = $batchSize !== ''
+                ? (preg_match('/kg/i', $batchSize) ? $batchSize : $batchSize . ' Kg')
+                : '-';
+
+            $edFormatted = '-';
+            if (!empty($item->tanggal_expired)) {
+                try {
+                    $edFormatted = Carbon::parse($item->tanggal_expired)->format('m-Y');
+                } catch (\Exception $e) {
+                    $edFormatted = $item->tanggal_expired;
+                }
+            }
+
+            $hasilActual = optional($item->produkJadi)->nilai_actual;
+
+            return [
+                'tanggal' => $item->tanggal_produksi ? $item->tanggal_produksi->format('d-m-Y') : '-',
+                'nama_produk' => $clearName !== '' ? $clearName : '-',
+                'batch_number' => $item->batch_number ?? '-',
+                'kapasitas_produksi' => $kapasitas,
+                'hasil_produksi' => $hasilActual !== null ? $hasilActual : '-',
+                'ed' => $edFormatted,
+            ];
+        })->values();
+
+        unset($rawProduksi);
+
+        return $this->streamFullPageTablePdf(
+            'print.print-catatan-batch-produksi',
+            ['produksiList' => $produksiList],
+            8,
+            'Catatan-Batch-Produksi.pdf'
+        );
     }
 
     public function printInventory() {
@@ -865,9 +905,20 @@ class PrintController extends Controller
 
         unset($rawSuppliers);
 
-        $html = view('print.print-pemasok-terpilih', [
-            'supplierList' => $supplierList,
-        ])->render();
+        return $this->streamFullPageTablePdf(
+            'print.print-pemasok-terpilih',
+            ['supplierList' => $supplierList],
+            7,
+            'Daftar Pemasok Terpilih.pdf'
+        );
+    }
+
+    /**
+     * Render single-pass DomPDF table flowing full-page with repeated kop header,
+     * dynamic "Hal : X dari Y" page numbering, and full-height dummy rows on the last page.
+     */
+    private function streamFullPageTablePdf(string $view, array $data, int $colCount, string $filename) {
+        $html = view($view, $data)->render();
 
         $dompdf = app('dompdf.wrapper')->getDomPDF();
         $halBox = null;
@@ -877,7 +928,7 @@ class PrintController extends Controller
         $dompdf->setCallbacks([
             'layout_tracker' => [
                 'event' => 'end_frame',
-                'f' => function ($frame) use (&$halBox, &$lastBottomPt, &$thBoxes) {
+                'f' => function ($frame) use (&$halBox, &$lastBottomPt, &$thBoxes, $colCount) {
                     $node = $frame->get_node();
                     if (!$node) {
                         return;
@@ -891,7 +942,7 @@ class PrintController extends Controller
                             'w' => $frame->get_margin_width(),
                             'h' => $frame->get_margin_height(),
                         ];
-                    } elseif ($nodeName === 'th' && count($thBoxes) < 7) {
+                    } elseif ($nodeName === 'th' && count($thBoxes) < $colCount) {
                         $pos = $frame->get_position();
                         $thBoxes[] = [
                             'x' => $pos['x'],
@@ -919,19 +970,20 @@ class PrintController extends Controller
         $dummyRows = (int) floor(max(0, $usableBottomPt - $lastBottomPt) / $dummyRowHeightPt);
 
         $colEdges = [];
-        if (count($thBoxes) === 7) {
+        if (count($thBoxes) === $colCount) {
             foreach ($thBoxes as $box) {
                 $colEdges[] = $box['x'];
             }
-            $lastCol = $thBoxes[6];
+            $lastCol = $thBoxes[$colCount - 1];
             $colEdges[] = $lastCol['x'] + $lastCol['w'];
         }
 
         $fontMetrics = $dompdf->getFontMetrics();
         $font = $fontMetrics->getFont('Helvetica', 'normal');
         $fontSize = 7.5;
+        $edgeCount = $colCount + 1;
 
-        $canvas->page_script(function ($pageNumber, $pageCount, $canvas, $fontMetrics) use ($halBox, $font, $fontSize, $dummyRows, $dummyRowHeightPt, $lastBottomPt, $colEdges) {
+        $canvas->page_script(function ($pageNumber, $pageCount, $canvas, $fontMetrics) use ($halBox, $font, $fontSize, $dummyRows, $dummyRowHeightPt, $lastBottomPt, $colEdges, $edgeCount) {
             if ($halBox) {
                 $text = $pageNumber . ' dari ' . $pageCount;
                 $textWidth = $fontMetrics->getTextWidth($text, $font, $fontSize);
@@ -940,11 +992,11 @@ class PrintController extends Controller
                 $canvas->text($x, $y, $text, $font, $fontSize, [0, 0, 0]);
             }
 
-            if ($pageNumber === $pageCount && $dummyRows > 0 && count($colEdges) === 8) {
+            if ($pageNumber === $pageCount && $dummyRows > 0 && count($colEdges) === $edgeCount) {
                 $startY = $lastBottomPt;
                 $endY = $startY + ($dummyRows * $dummyRowHeightPt);
                 $leftX = $colEdges[0];
-                $rightX = $colEdges[7];
+                $rightX = $colEdges[$edgeCount - 1];
 
                 for ($r = 1; $r <= $dummyRows; $r++) {
                     $yLine = $startY + ($r * $dummyRowHeightPt);
@@ -959,7 +1011,7 @@ class PrintController extends Controller
 
         return response($dompdf->output(), 200)
             ->header('Content-Type', 'application/pdf')
-            ->header('Content-Disposition', 'inline; filename="Daftar Pemasok Terpilih.pdf"');
+            ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
     }
 
     private function groupMaterialData($materialProduksi) {

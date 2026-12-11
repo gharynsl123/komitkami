@@ -207,11 +207,11 @@
                                         Detail
                                     </a>
                                 @endif
-                                @if(Auth::user()->hasAnyRole(['Admin', 'Supervisor', 'Production Manager', 'Inventory Manager']) && ($item->status == 'close' || $item->status == 'failed' || $item->status == 'done'))
+                                @if(Auth::user()->hasAnyRole(['Admin', 'Supervisor', 'Production Manager', 'Inventory Manager', 'Producer']) && ($item->status == 'close' || $item->status == 'failed' || $item->status == 'done'))
                                     @php
                                         $kelengkapan = $item->cekKelengkapanProduksi();
                                     @endphp
-                                    @if($kelengkapan['can_print'])
+                                    @if($kelengkapan['can_print'] && !Auth::user()->hasRole('Producer'))
                                         <a href="{{url('/print-laporan-produksi', $item->batch_number)}}" class="btn bg-gradient-success btn-sm mb-0 px-2 py-1" style="font-size: 12px;" title="Unduh Hasil Produksi">
                                             <i class="material-icons text-xs align-middle">download</i> Hasil
                                         </a>
@@ -219,7 +219,7 @@
                                 @endif
                             </div>
 
-                            @if(Auth::user()->hasAnyRole(['Admin', 'Supervisor', 'Production Manager', 'Inventory Manager']) && ($item->status == 'close' || $item->status == 'failed' || $item->status == 'done'))
+                            @if(Auth::user()->hasAnyRole(['Admin', 'Supervisor', 'Production Manager', 'Inventory Manager', 'Producer']) && ($item->status == 'close' || $item->status == 'failed' || $item->status == 'done'))
                                 @if($kelengkapan['badge_type'] === 'info')
                                     <span class="badge bg-light text-secondary border px-2 py-1" style="font-size: 10px; font-weight: 600; white-space: normal; line-height: 1.25; max-width: 195px;" title="{{ $kelengkapan['badge_title'] }}">
                                         <i class="material-icons text-xxs align-middle me-0.5">info</i> {{ $kelengkapan['badge_message'] }}
