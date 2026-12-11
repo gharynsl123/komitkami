@@ -413,6 +413,9 @@ class PrintController extends Controller
 
     // coba update server
     public function laporanIpc($batch_number) {
+        ini_set('memory_limit', '512M');
+        ini_set('max_execution_time', '300');
+        
         $produksi = Produksi::where('batch_number', $batch_number)->with('product')->first();
 
         $inspeksi = ItemInspeksiProses::where('produksi_id', $produksi->id)->get();
@@ -670,7 +673,7 @@ class PrintController extends Controller
             'print.print-catatan-batch-produksi',
             ['produksiList' => $produksiList],
             8,
-            'Catatan-Batch-Produksi.pdf'
+            'Catatan Batch Produksi.pdf'
         );
     }
 

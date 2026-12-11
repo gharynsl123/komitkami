@@ -85,89 +85,7 @@ class MikrobiologiController extends Controller
             ]);
 
             $produksi = Produksi::findOrFail($request->produksi_id);
-
-            // Mapping 3 standar mikroba
-            $standarOrganisme = [
-                'candida' => [
-                    'keyword' => 'C. albicans',
-                    'nama'    => 'Uji Antifungi : C. albicans',
-                ],
-                'staph' => [
-                    'keyword' => 'S. Aureus',
-                    'nama'    => 'Uji Antibakteri : S. Aureus',
-                ],
-                'ecoli' => [
-                    'keyword' => 'E. Coli',
-                    'nama'    => 'Uji Antibakteri : E. Coli',
-                ],
-            ];
-
-            $savedCount = 0;
-            $submittedLogs = [];
-
-            foreach ($request->mikroba as $key => $item) {
-                $orgInfo = $standarOrganisme[$key] ?? null;
-                $namaMikroba = $item['nama'] ?? ($orgInfo['nama'] ?? $key);
-
-                $awalCfu = isset($item['awal_cfu_ml']) && $item['awal_cfu_ml'] !== '' ? $item['awal_cfu_ml'] : null;
-                $awalLog = isset($item['awal_log']) && $item['awal_log'] !== '' ? $item['awal_log'] : null;
-                if ($awalLog === null && $awalCfu !== null && (float) $awalCfu > 0) {
-                    $awalLog = round(log10((float) $awalCfu), 4);
-                }
-                $cleanCfu = isset($item['clean_cfu_ml']) && $item['clean_cfu_ml'] !== '' ? $item['clean_cfu_ml'] : null;
-                $cleanLog = $this->resolveConditionLog(
-                    isset($item['clean_log']) && $item['clean_log'] !== '' ? $item['clean_log'] : null,
-                    $awalLog,
-                    $awalCfu,
-                    $cleanCfu
-                );
-                $dirtyCfu = isset($item['dirty_cfu_ml']) && $item['dirty_cfu_ml'] !== '' ? $item['dirty_cfu_ml'] : null;
-                $dirtyLog = $this->resolveConditionLog(
-                    isset($item['dirty_log']) && $item['dirty_log'] !== '' ? $item['dirty_log'] : null,
-                    $awalLog,
-                    $awalCfu,
-                    $dirtyCfu
-                );
-                $persenClean = isset($item['persen_clean']) && $item['persen_clean'] !== '' ? $item['persen_clean'] : null;
-                $persenDirty = isset($item['persen_dirty']) && $item['persen_dirty'] !== '' ? $item['persen_dirty'] : null;
-
-                // Catat log jika terisi
-                if (!empty($awalLog) || !empty($awalCfu)) {
-                    $submittedLogs[$key] = $awalLog;
-                }
-
-                // Simpan atau update record hasil_uji_mikrobiologi jika ada data yang diisi
-                if (!empty($awalCfu) || !empty($awalLog) || !empty($cleanCfu) || !empty($dirtyCfu)) {
-                    HasilMikrobiologi::updateOrCreate(
-                        [
-                            'produksi_id' => $produksi->id,
-                            'mikroba_uji' => $namaMikroba,
-                        ],
-                        [
-                            'tanggal'      => $request->tanggal,
-                            'no_batch'     => $produksi->batch_number ?? $request->no_batch,
-                            'sampel_uji'   => $request->sampel_uji,
-                            'waktu_kontak' => $request->waktu_kontak,
-                            'awal_cfu_ml'  => $awalCfu,
-                            'awal_log'     => $awalLog,
-                            'clean_cfu_ml' => $cleanCfu,
-                            'clean_log'    => $cleanLog,
-                            'dirty_cfu_ml' => $dirtyCfu,
-                            'dirty_log'    => $dirtyLog,
-                            'persen_clean' => $persenClean,
-                            'persen_dirty' => $persenDirty,
-                            'keterangan'   => $request->keterangan,
-                            'petugas'      => $request->petugas,
-                            'is_manual'    => false,
-                        ]
-                    );
-                    $savedCount++;
-                }
-            }
-
-            // ─── Otomatis Update / Isi Data Pemeriksaan Quality Control & Pengujian Produk Jadi (IPC) ───
-            $this->syncQualityControl($produksi, $submittedLogs, $request->petugas);
-            $this->syncPengujianProdukJadi($produksi, $submittedLogs);
+            $this->saveMikrobaResultsAndSync($request, $produksi);
 
             return redirect()->back()->with('success', 'Hasil uji mikroba, data pemeriksaan quality control, dan pengujian produk jadi berhasil disimpan dan disinkronkan.');
         }
@@ -231,6 +149,17 @@ class MikrobiologiController extends Controller
             ->orWhere('id', $request->produksi_id)
             ->firstOrFail();
 
+        $this->saveMikrobaResultsAndSync($request, $produksi);
+
+        return redirect()->back()->with('success', 'Data hasil uji mikroba, pemeriksaan Quality Control, dan Pengujian Produk Jadi berhasil diperbarui dan disinkronkan.');
+    }
+
+    /**
+     * Simpan/perbarui hasil uji mikroba per mikroba dan sinkronkan Log Reduksi (Clean Condition)
+     * ke pemeriksaan Quality Control (CPB) dan Pengujian Produk Jadi (Laporan IPC).
+     */
+    private function saveMikrobaResultsAndSync(Request $request, Produksi $produksi): void
+    {
         $standarOrganisme = [
             'candida' => [
                 'keyword' => 'C. albicans',
@@ -260,55 +189,51 @@ class MikrobiologiController extends Controller
             $cleanCfu = isset($item['clean_cfu_ml']) && $item['clean_cfu_ml'] !== '' ? $item['clean_cfu_ml'] : null;
             $cleanLog = $this->resolveConditionLog(
                 isset($item['clean_log']) && $item['clean_log'] !== '' ? $item['clean_log'] : null,
-                $awalLog,
-                $awalCfu,
                 $cleanCfu
             );
             $dirtyCfu = isset($item['dirty_cfu_ml']) && $item['dirty_cfu_ml'] !== '' ? $item['dirty_cfu_ml'] : null;
             $dirtyLog = $this->resolveConditionLog(
                 isset($item['dirty_log']) && $item['dirty_log'] !== '' ? $item['dirty_log'] : null,
-                $awalLog,
-                $awalCfu,
                 $dirtyCfu
             );
             $persenClean = isset($item['persen_clean']) && $item['persen_clean'] !== '' ? $item['persen_clean'] : null;
             $persenDirty = isset($item['persen_dirty']) && $item['persen_dirty'] !== '' ? $item['persen_dirty'] : null;
 
-            if (!empty($awalLog) || !empty($awalCfu)) {
-                $submittedLogs[$key] = $awalLog;
+            // Nilai yang disinkronkan ke CPB (Quality Control) & IPC (Pengujian Produk Jadi)
+            // adalah Log Reduksi Clean Condition = awal_log - clean_log.
+            if ($awalLog !== null && $cleanLog !== null) {
+                $submittedLogs[$key] = (float) $awalLog - (float) $cleanLog;
             }
 
-            // Simpan / perbarui record pengujian mikroba
-            HasilMikrobiologi::updateOrCreate(
-                [
-                    'produksi_id' => $produksi->id,
-                    'mikroba_uji' => $namaMikroba,
-                ],
-                [
-                    'tanggal'      => $request->tanggal,
-                    'no_batch'     => $produksi->batch_number ?? $request->no_batch,
-                    'sampel_uji'   => $request->sampel_uji,
-                    'waktu_kontak' => $request->waktu_kontak,
-                    'awal_cfu_ml'  => $awalCfu,
-                    'awal_log'     => $awalLog,
-                    'clean_cfu_ml' => $cleanCfu,
-                    'clean_log'    => $cleanLog,
-                    'dirty_cfu_ml' => $dirtyCfu,
-                    'dirty_log'    => $dirtyLog,
-                    'persen_clean' => $persenClean,
-                    'persen_dirty' => $persenDirty,
-                    'keterangan'   => $request->keterangan,
-                    'petugas'      => $request->petugas,
-                    'is_manual'    => false,
-                ]
-            );
+            if (!empty($awalCfu) || !empty($awalLog) || !empty($cleanCfu) || !empty($dirtyCfu)) {
+                HasilMikrobiologi::updateOrCreate(
+                    [
+                        'produksi_id' => $produksi->id,
+                        'mikroba_uji' => $namaMikroba,
+                    ],
+                    [
+                        'tanggal'      => $request->tanggal,
+                        'no_batch'     => $produksi->batch_number ?? $request->no_batch,
+                        'sampel_uji'   => $request->sampel_uji,
+                        'waktu_kontak' => $request->waktu_kontak,
+                        'awal_cfu_ml'  => $awalCfu,
+                        'awal_log'     => $awalLog,
+                        'clean_cfu_ml' => $cleanCfu,
+                        'clean_log'    => $cleanLog,
+                        'dirty_cfu_ml' => $dirtyCfu,
+                        'dirty_log'    => $dirtyLog,
+                        'persen_clean' => $persenClean,
+                        'persen_dirty' => $persenDirty,
+                        'keterangan'   => $request->keterangan,
+                        'petugas'      => $request->petugas,
+                        'is_manual'    => false,
+                    ]
+                );
+            }
         }
 
-        // Sinkronkan ke data pemeriksaan Quality Control dan Pengujian Produk Jadi (IPC)
         $this->syncQualityControl($produksi, $submittedLogs, $request->petugas);
         $this->syncPengujianProdukJadi($produksi, $submittedLogs);
-
-        return redirect()->back()->with('success', 'Data hasil uji mikroba, pemeriksaan Quality Control, dan Pengujian Produk Jadi berhasil diperbarui dan disinkronkan.');
     }
 
     public function proses($batch_number) {
@@ -378,7 +303,7 @@ class MikrobiologiController extends Controller
             'noDokumen'
         ))->setPaper('A4', 'landscape');
 
-        return $pdf->stream('Laporan_Hasil_Uji_Antimikroba_' . $batch_number . '.pdf');
+        return $pdf->stream('Laporan Hasil Uji Antimikroba ' . $batch_number . '.pdf');
     }
 
     /**
@@ -475,7 +400,7 @@ class MikrobiologiController extends Controller
                 $param = $check->qualityControl->parameter_pengujian ?? '';
                 foreach ($standarOrganisme as $key => $info) {
                     if (stripos($param, $info['keyword']) !== false) {
-                        if (!empty($submittedLogs[$key])) {
+                        if (isset($submittedLogs[$key]) && $submittedLogs[$key] !== null) {
                             $check->update([
                                 'nilai_real' => number_format((float)$submittedLogs[$key], 2, ',', '.') . ' Log',
                                 'petugas_qc' => $petugas ?: ($check->petugas_qc ?: '-'),
@@ -500,7 +425,7 @@ class MikrobiologiController extends Controller
                     foreach ($standarOrganisme as $key => $info) {
                         if (stripos($qc->parameter_pengujian, $info['keyword']) !== false) {
                             $isMikroba = true;
-                            if (!empty($submittedLogs[$key])) {
+                            if (isset($submittedLogs[$key]) && $submittedLogs[$key] !== null) {
                                 $nilai = number_format((float)$submittedLogs[$key], 2, ',', '.') . ' Log';
                             }
                             break;
@@ -517,7 +442,7 @@ class MikrobiologiController extends Controller
                 foreach ($standarOrganisme as $key => $info) {
                     $qc = QualityControl::where('parameter_pengujian', 'like', '%' . $info['keyword'] . '%')->first();
                     if ($qc) {
-                        $nilai = !empty($submittedLogs[$key])
+                        $nilai = (isset($submittedLogs[$key]) && $submittedLogs[$key] !== null)
                             ? number_format((float)$submittedLogs[$key], 2, ',', '.') . ' Log'
                             : '-';
                         QualityControlCheck::create([
@@ -574,7 +499,7 @@ class MikrobiologiController extends Controller
 
         if ($existingPpj->isNotEmpty()) {
             foreach ($standarOrganisme as $key => $info) {
-                $nilai = !empty($submittedLogs[$key])
+                $nilai = (isset($submittedLogs[$key]) && $submittedLogs[$key] !== null)
                     ? number_format((float)$submittedLogs[$key], 2, ',', '.') . ' Log'
                     : '-';
 
@@ -636,7 +561,7 @@ class MikrobiologiController extends Controller
                             }
                         }
                         if ($matched) {
-                            if (!empty($submittedLogs[$key])) {
+                            if (isset($submittedLogs[$key]) && $submittedLogs[$key] !== null) {
                                 $nilai = number_format((float)$submittedLogs[$key], 2, ',', '.') . ' Log';
                             }
                             break;
@@ -660,7 +585,7 @@ class MikrobiologiController extends Controller
                         })->first();
 
                     if ($acuan) {
-                        $nilai = !empty($submittedLogs[$key])
+                        $nilai = (isset($submittedLogs[$key]) && $submittedLogs[$key] !== null)
                             ? number_format((float)$submittedLogs[$key], 2, ',', '.') . ' Log'
                             : '-';
 
@@ -677,9 +602,9 @@ class MikrobiologiController extends Controller
     }
 
     /**
-     * Pastikan nilai log clean/dirty adalah (Log Awal - Log10(CFU Kondisi)) jika belum terisi dari frontend.
+     * Hitung nilai log10 langsung dari CFU/mL kondisi (Clean/Dirty) jika belum terisi dari frontend.
      */
-    private function resolveConditionLog($submittedConditionLog, $awalLog, $awalCfu, $conditionCfu)
+    private function resolveConditionLog($submittedConditionLog, $conditionCfu)
     {
         if ($submittedConditionLog !== null && $submittedConditionLog !== '') {
             return $submittedConditionLog;
@@ -688,18 +613,38 @@ class MikrobiologiController extends Controller
             return null;
         }
 
-        $effectiveAwalLog = null;
-        if ($awalLog !== null && $awalLog !== '') {
-            $effectiveAwalLog = (float) $awalLog;
-        } elseif ($awalCfu !== null && (float) $awalCfu > 0) {
-            $effectiveAwalLog = log10((float) $awalCfu);
+        return round(log10((float) $conditionCfu), 4);
+    }
+
+    /**
+     * Format angka desimal terpotong (truncate) maksimal N digit di belakang koma tanpa pembulatan.
+     */
+    public static function formatPersenTruncate($val, int $decimals = 3): string
+    {
+        if ($val === null || $val === '') {
+            return '-';
         }
 
-        if ($effectiveAwalLog === null) {
-            return null;
+        $str = str_replace(',', '.', trim((string) $val));
+        if (!is_numeric($str)) {
+            return (string) $val;
         }
 
-        return round($effectiveAwalLog - log10((float) $conditionCfu), 4);
+        if (stripos($str, 'e') !== false) {
+            $str = sprintf('%.10F', (float) $str);
+        }
+
+        $negative = str_starts_with($str, '-');
+        $absStr = ltrim($str, '+-');
+        $parts = explode('.', $absStr, 2);
+        $intPart = $parts[0] === '' ? '0' : $parts[0];
+        $decPart = isset($parts[1]) ? substr($parts[1], 0, $decimals) : '';
+        $decPart = rtrim($decPart, '0');
+
+        $formattedInt = number_format((float) $intPart, 0, ',', '.');
+        $prefix = ($negative && ($intPart !== '0' || $decPart !== '')) ? '-' : '';
+
+        return ($decPart !== '' ? ($prefix . $formattedInt . ',' . $decPart) : ($prefix . $formattedInt)) . '%';
     }
 
     public static function extractKoloniPangkat($cfu): array

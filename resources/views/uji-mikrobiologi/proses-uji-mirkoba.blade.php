@@ -693,10 +693,10 @@
                         <td>{{ $row->awal_log !== null ? number_format($row->awal_log, 2) : '-' }}</td>
                         <td>{{ $row->clean_cfu_ml !== null ? number_format($row->clean_cfu_ml) : '-' }}</td>
                         <td>{{ $row->clean_log !== null ? number_format($row->clean_log, 2) : '-' }}</td>
-                        <td><strong>{{ $row->persen_clean !== null ? number_format($row->persen_clean, 2).'%' : '-' }}</strong></td>
+                        <td><strong>{{ \App\Http\Controllers\MikrobiologiController::formatPersenTruncate($row->persen_clean, 3) }}</strong></td>
                         <td>{{ $row->dirty_cfu_ml !== null ? number_format($row->dirty_cfu_ml) : '-' }}</td>
                         <td>{{ $row->dirty_log !== null ? number_format($row->dirty_log, 2) : '-' }}</td>
-                        <td><strong>{{ $row->persen_dirty !== null ? number_format($row->persen_dirty, 2).'%' : '-' }}</strong></td>
+                        <td><strong>{{ \App\Http\Controllers\MikrobiologiController::formatPersenTruncate($row->persen_dirty, 3) }}</strong></td>
                         <td>{{ $row->petugas ?? '-' }}</td>
                     </tr>
                     @endforeach
@@ -739,6 +739,16 @@ document.addEventListener('DOMContentLoaded', function () {
         return persen;
     }
 
+    // Helper potong desimal persentase tanpa pembulatan (maks 3 angka di belakang koma)
+    function truncateDecimals(num, decimals = 3) {
+        if (num === null || isNaN(num) || num === '') return '';
+        const fixed = Number(num).toFixed(10);
+        const parts = fixed.split('.');
+        const intPart = parts[0];
+        const decPart = (parts[1] || '').slice(0, decimals).replace(/0+$/, '');
+        return decPart !== '' ? `${intPart}.${decPart}` : intPart;
+    }
+
     // Referensi Card Live Rumus
     const liveKoloni = document.getElementById('live_koloni');
     const livePangkat = document.getElementById('live_pangkat');
@@ -749,7 +759,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const labelActiveTargetCfu = document.getElementById('labelActiveTargetCfu');
     const labelActiveTargetLog = document.getElementById('labelActiveTargetLog');
 
-    function updateLiveFormulaCard(label, koloniVal, pangkatVal, cfuVal, logVal, isReduction = false, awalLogVal = null) {
+    function updateLiveFormulaCard(label, koloniVal, pangkatVal, cfuVal, logVal) {
         labelActiveTargetCfu.textContent = label;
         labelActiveTargetLog.textContent = label;
 
@@ -761,16 +771,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const logFormatted = logVal !== null ? logVal.toFixed(4) : '0.0000';
 
-        if (isReduction) {
-            const awalFormatted = awalLogVal !== null ? awalLogVal.toFixed(4) : '0.0000';
-            liveLogFormulaText.innerHTML = 'Log (Clean/Dirty) = Log Awal &minus; Log<sub>10</sub>( Jumlah Mikroba )';
-            liveLogExpression.innerHTML = `<span class="text-dark">${awalFormatted}</span> &minus; Log ( <span class="text-info">${cfuFormatted}</span> ) = <span class="text-primary">${logFormatted}</span> <span class="text-xs font-weight-normal text-muted">Log</span>`;
-            liveLogFormulaDesc.textContent = '*Hasil Log Clean/Dirty diperoleh dari Log Suspensi Awal dikurangi Log₁₀ dari hasil CFU/mL kondisi terkait.';
-        } else {
-            liveLogFormulaText.innerHTML = 'Jumlah Log Mikroba = Log<sub>10</sub>( Jumlah Mikroba )';
-            liveLogExpression.innerHTML = `Log ( <span class="text-info">${cfuFormatted}</span> ) = <span class="text-primary">${logFormatted}</span> <span class="text-xs font-weight-normal text-muted">Log</span>`;
-            liveLogFormulaDesc.textContent = '*Logaritma basis 10 dihitung langsung dari hasil CFU/mL.';
-        }
+        liveLogFormulaText.innerHTML = 'Jumlah Log Mikroba = Log<sub>10</sub>( Jumlah Mikroba )';
+        liveLogExpression.innerHTML = `Log ( <span class="text-info">${cfuFormatted}</span> ) = <span class="text-primary">${logFormatted}</span> <span class="text-xs font-weight-normal text-muted">Log</span>`;
+        liveLogFormulaDesc.textContent = '*Logaritma basis 10 dihitung langsung dari hasil CFU/mL.';
     }
 
     const mikroLabels = {
@@ -802,11 +805,10 @@ document.addEventListener('DOMContentLoaded', function () {
             if (logOutput && !logOutput.dataset.manual) logOutput.value = '';
         }
 
-        // Nilai awal CFU & Log efektif untuk perhitungan % terbunuh & pengurangan Log Clean/Dirty
+        // Nilai awal CFU efektif untuk perhitungan % terbunuh Clean/Dirty
         const effectiveAwalCfu = suspCfu !== null ? suspCfu : (cfuOutput && cfuOutput.value ? parseFloat(cfuOutput.value) : null);
-        const effectiveAwalLog = suspLog !== null ? suspLog : (logOutput && logOutput.value !== '' ? parseFloat(logOutput.value) : null);
 
-        // 2. Clean Condition (Log Clean = Log Awal - Log10(Clean CFU))
+        // 2. Clean Condition (Log Clean = Log10(Clean CFU))
         const cleanKoloniInput = document.getElementById(`clean_koloni_${key}`);
         const cleanPangkatInput = document.getElementById(`clean_pangkat_${key}`);
         const cleanCfuInput = document.getElementById(`clean_cfu_${key}`);
@@ -816,21 +818,20 @@ document.addEventListener('DOMContentLoaded', function () {
         const cleanKoloni = cleanKoloniInput ? cleanKoloniInput.value : '';
         const cleanPangkat = cleanPangkatInput ? cleanPangkatInput.value : '';
         const cleanCfu = hitungCFU(cleanKoloni, cleanPangkat);
-        const cleanRawLog = hitungLog(cleanCfu);
-        const cleanLog = (effectiveAwalLog !== null && cleanRawLog !== null) ? (effectiveAwalLog - cleanRawLog) : null;
+        const cleanLog = hitungLog(cleanCfu);
         const cleanPersen = hitungPersen(effectiveAwalCfu, cleanCfu);
 
         if (cleanCfu !== null) {
             if (cleanCfuInput) cleanCfuInput.value = cleanCfu;
             if (cleanLogInput) cleanLogInput.value = cleanLog !== null ? cleanLog.toFixed(4) : '';
-            if (cleanPersenInput) cleanPersenInput.value = cleanPersen !== null ? cleanPersen.toFixed(2) : '';
+            if (cleanPersenInput) cleanPersenInput.value = cleanPersen !== null ? truncateDecimals(cleanPersen, 3) : '';
         } else {
             if (cleanCfuInput) cleanCfuInput.value = '';
             if (cleanLogInput) cleanLogInput.value = '';
             if (cleanPersenInput) cleanPersenInput.value = '';
         }
 
-        // 3. Dirty Condition (Log Dirty = Log Awal - Log10(Dirty CFU))
+        // 3. Dirty Condition (Log Dirty = Log10(Dirty CFU))
         const dirtyKoloniInput = document.getElementById(`dirty_koloni_${key}`);
         const dirtyPangkatInput = document.getElementById(`dirty_pangkat_${key}`);
         const dirtyCfuInput = document.getElementById(`dirty_cfu_${key}`);
@@ -840,14 +841,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const dirtyKoloni = dirtyKoloniInput ? dirtyKoloniInput.value : '';
         const dirtyPangkat = dirtyPangkatInput ? dirtyPangkatInput.value : '';
         const dirtyCfu = hitungCFU(dirtyKoloni, dirtyPangkat);
-        const dirtyRawLog = hitungLog(dirtyCfu);
-        const dirtyLog = (effectiveAwalLog !== null && dirtyRawLog !== null) ? (effectiveAwalLog - dirtyRawLog) : null;
+        const dirtyLog = hitungLog(dirtyCfu);
         const dirtyPersen = hitungPersen(effectiveAwalCfu, dirtyCfu);
 
         if (dirtyCfu !== null) {
             if (dirtyCfuInput) dirtyCfuInput.value = dirtyCfu;
             if (dirtyLogInput) dirtyLogInput.value = dirtyLog !== null ? dirtyLog.toFixed(4) : '';
-            if (dirtyPersenInput) dirtyPersenInput.value = dirtyPersen !== null ? dirtyPersen.toFixed(2) : '';
+            if (dirtyPersenInput) dirtyPersenInput.value = dirtyPersen !== null ? truncateDecimals(dirtyPersen, 3) : '';
         } else {
             if (dirtyCfuInput) dirtyCfuInput.value = '';
             if (dirtyLogInput) dirtyLogInput.value = '';
@@ -856,11 +856,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // Update Live Rumus Card
         if (activeCondition === 'clean') {
-            updateLiveFormulaCard(`${orgLabel} (Clean)`, cleanKoloni, cleanPangkat, cleanCfu, cleanLog, true, effectiveAwalLog);
+            updateLiveFormulaCard(`${orgLabel} (Clean)`, cleanKoloni, cleanPangkat, cleanCfu, cleanLog);
         } else if (activeCondition === 'dirty') {
-            updateLiveFormulaCard(`${orgLabel} (Dirty)`, dirtyKoloni, dirtyPangkat, dirtyCfu, dirtyLog, true, effectiveAwalLog);
+            updateLiveFormulaCard(`${orgLabel} (Dirty)`, dirtyKoloni, dirtyPangkat, dirtyCfu, dirtyLog);
         } else {
-            updateLiveFormulaCard(`${orgLabel} (Suspensi)`, suspKoloni, suspPangkat, suspCfu, suspLog, false, null);
+            updateLiveFormulaCard(`${orgLabel} (Suspensi)`, suspKoloni, suspPangkat, suspCfu, suspLog);
         }
     }
 

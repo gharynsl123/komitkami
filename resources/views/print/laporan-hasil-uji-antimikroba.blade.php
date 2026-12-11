@@ -75,6 +75,12 @@
             box-sizing: border-box;
         }
 
+        table.laporan-table sup {
+            font-size: 5.5pt;
+            line-height: 0;
+            vertical-align: super;
+        }
+
         table.laporan-table thead th {
             text-align: center;
             font-weight: bold;
@@ -196,6 +202,27 @@
         $mikrobaUji = $group['label'];
 
         // Formatter helpers
+        $fmtAwalCfu = function($val) {
+            if ($val === null || $val === '') return '-';
+            $num = (float) str_replace(',', '.', (string) $val);
+            if ($num == 0.0) return '0';
+            $abs = abs($num);
+            if ($abs < 10) {
+                return e(rtrim(rtrim(sprintf('%.4F', $num), '0'), '.'));
+            }
+            $exp = (int) floor(log10($abs));
+            $mantissa = $num / pow(10, $exp);
+            if (abs($mantissa) >= 10) {
+                $mantissa /= 10;
+                $exp++;
+            }
+            $mantissaStr = rtrim(rtrim(sprintf('%.4F', $mantissa), '0'), '.');
+            if ($mantissaStr === '10' || $mantissaStr === '-10') {
+                $mantissaStr = ($mantissa < 0 ? '-1' : '1');
+                $exp++;
+            }
+            return e($mantissaStr) . ' x 10<sup>' . $exp . '</sup>';
+        };
         $fmtCfu = function($val) {
             if ($val === null || $val === '') return '-';
             return fmod((float)$val, 1) == 0
@@ -207,12 +234,7 @@
             return number_format((float)$val, 2, ',', '.');
         };
         $fmtPct = function($val) {
-            if ($val === null || $val === '') return '-';
-            $num = (float) str_replace(',', '.', (string) $val);
-            if (fmod($num, 1) == 0.0) {
-                return number_format($num, 0, ',', '.') . '%';
-            }
-            return rtrim(rtrim(number_format($num, 2, ',', '.'), '0'), ',') . '%';
+            return \App\Http\Controllers\MikrobiologiController::formatPersenTruncate($val, 3);
         };
 
         $filledCount    = count($hasilList);
@@ -259,14 +281,14 @@
                     <th rowspan="3" style="width: 6%;">Waktu<br>Kontak</th>
                     <th colspan="2" rowspan="2" style="width: 14%;">Jumlah awal mikroba<br>pada suspensi</th>
                     <th colspan="4" style="width: 28%;">Jumlah mikroba yang hidup</th>
-                    <th colspan="2" style="width: 20%;">Persentase jumlah<br>mikroba yang terbunuh</th>
+                    <th colspan="4" style="width: 20%;">Persentase jumlah<br>mikroba yang terbunuh</th>
                 </tr>
                 {{-- Header Baris 2 --}}
                 <tr>
                     <th colspan="2" style="font-style: italic;">Clean condition</th>
                     <th colspan="2" style="font-style: italic;">Dirty condition</th>
-                    <th style="font-style: italic; font-size: 6.8pt;">Clean condition</th>
-                    <th style="font-style: italic; font-size: 6.8pt;">Dirty condition</th>
+                    <th colspan="2" style="font-style: italic; font-size: 6.8pt;">Clean condition</th>
+                    <th colspan="2" style="font-style: italic; font-size: 6.8pt;">Dirty condition</th>
                 </tr>
                 {{-- Header Baris 3 --}}
                 <tr>
@@ -276,8 +298,10 @@
                     <th style="width: 6.5%;">Log</th>
                     <th style="width: 7.5%;">CFU/mL</th>
                     <th style="width: 6.5%;">Log</th>
-                    <th style="width: 10%;">%</th>
-                    <th style="width: 10%;">%</th>
+                    <th style="width: 5.5%;">%</th>
+                    <th style="width: 4.5%;">Log Reduksi</th>
+                    <th style="width: 5.5%;">%</th>
+                    <th style="width: 4.5%;">Log Reduksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -302,6 +326,12 @@
                         $displaySampel = $namaProduk ?? ($item->sampel_uji ?? '-');
                         $displayBatch  = $noBatch    ?? ($item->no_batch   ?? '-');
                         $displayKontak = $item->waktu_kontak ?? '30 Detik';
+                        $logReduksiClean = ($item->awal_log !== null && $item->clean_log !== null)
+                            ? ((float) $item->awal_log - (float) $item->clean_log)
+                            : null;
+                        $logReduksiDirty = ($item->awal_log !== null && $item->dirty_log !== null)
+                            ? ((float) $item->awal_log - (float) $item->dirty_log)
+                            : null;
                     @endphp
                     <tr class="row-data">
                         <td class="text-center">
@@ -323,20 +353,24 @@
                         </td>
                         <td class="text-center">{{ $displayBatch }}</td>
                         <td class="text-center">{{ $displayKontak }}</td>
-                        <td class="text-right">{{ $fmtCfu($item->awal_cfu_ml) }}</td>
+                        <td class="text-center">{!! $fmtAwalCfu($item->awal_cfu_ml) !!}</td>
                         <td class="text-center">{{ $fmtLog($item->awal_log) }}</td>
-                        <td class="text-right">{{ $fmtCfu($item->clean_cfu_ml) }}</td>
+                        <td class="text-center">{{ $fmtCfu($item->clean_cfu_ml) }}</td>
                         <td class="text-center">{{ $fmtLog($item->clean_log) }}</td>
-                        <td class="text-right">{{ $fmtCfu($item->dirty_cfu_ml) }}</td>
+                        <td class="text-center">{{ $fmtCfu($item->dirty_cfu_ml) }}</td>
                         <td class="text-center">{{ $fmtLog($item->dirty_log) }}</td>
                         <td class="text-center">{{ $fmtPct($item->persen_clean) }}</td>
+                        <td class="text-center">{{ $fmtLog($logReduksiClean) }}</td>
                         <td class="text-center">{{ $fmtPct($item->persen_dirty) }}</td>
+                        <td class="text-center">{{ $fmtLog($logReduksiDirty) }}</td>
                     </tr>
                 @endforeach
 
                 {{-- Baris Kosong agar menyerupai format lembar fisik (minimal 16 baris total) --}}
                 @for($k = 0; $k < $emptyCount; $k++)
                     <tr class="row-empty">
+                        <td>&nbsp;</td>
+                        <td>&nbsp;</td>
                         <td>&nbsp;</td>
                         <td>&nbsp;</td>
                         <td>&nbsp;</td>

@@ -64,7 +64,7 @@
                         <input type="number" step="any" name="mikroba[{{ $key }}][persen_clean]" id="clean_persen_{{ $key }}"
                                class="form-control text-center text-success font-weight-bold form-control-readonly"
                                value="{{ $existing->persen_clean ?? '' }}"
-                               placeholder="0.00" readonly>
+                               placeholder="0.000" readonly>
                         <span class="input-group-text font-weight-bold text-success" style="background-color: #ecfdf5; border-color: #a7f3d0;">%</span>
                     </div>
                 </div>
@@ -132,7 +132,7 @@
                         <input type="number" step="any" name="mikroba[{{ $key }}][persen_dirty]" id="dirty_persen_{{ $key }}"
                                class="form-control text-center text-warning font-weight-bold form-control-readonly"
                                value="{{ $existing->persen_dirty ?? '' }}"
-                               placeholder="0.00" readonly>
+                               placeholder="0.000" readonly>
                         <span class="input-group-text font-weight-bold text-warning" style="background-color: #fffbeb; border-color: #fde68a;">%</span>
                     </div>
                 </div>
