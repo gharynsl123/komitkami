@@ -137,7 +137,7 @@
                     </div>
                 </div>
 
-                <!-- Tab Manual -->
+                <!-- Tab Manual --> 
                 <div class="tab-pane fade" id="manual" role="tabpanel" aria-labelledby="manual-tab">
                     <div class="table-responsive">
                         <table class="table table-riwayat mb-0 align-middle dataTableManual"

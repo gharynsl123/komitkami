@@ -67,11 +67,21 @@
                             <span class="badge bg-light text-dark border font-monospace px-2 py-1 font-weight-bold" style="font-size: 12.5px;">{{ $item->batch_number }}</span>
                         </td>
                         <td class="text-center">
-                            <div class="d-inline-flex align-items-center justify-content-center gap-1 flex-wrap">
-                                <a href="{{url('/view-form-sample-IPC', $item->batch_number)}}" class="btn btn-outline-primary btn-sm m-0 px-2 py-1" style="font-size: 12px;">View Form</a>
-                                @if($item->cetakLaporanIPC)
-                                <a href="{{ url('/print-laporan-ipc', $item->batch_number) }}" class="btn bg-gradient-success btn-sm m-0 px-2 py-1" style="font-size: 12px;">
-                                    <i class="material-icons text-xs align-middle">download</i> Cetak
+                            @php
+                                $kelengkapanIpc = $item->cekKelengkapanPengujianProdukJadiMikroba();
+                            @endphp
+                            <div class="d-flex flex-column align-items-center justify-content-center gap-1">
+                                <div class="d-inline-flex align-items-center justify-content-center gap-1 flex-wrap">
+                                    <a href="{{url('/view-form-sample-IPC', $item->batch_number)}}" class="btn btn-outline-primary btn-sm m-0 px-2 py-1" style="font-size: 12px;">View Form</a>
+                                    @if($item->cetakLaporanIPC && $kelengkapanIpc['can_print'])
+                                    <a href="{{ url('/print-laporan-ipc', $item->batch_number) }}" class="btn bg-gradient-success btn-sm m-0 px-2 py-1" style="font-size: 12px;">
+                                        <i class="material-icons text-xs align-middle">download</i> Cetak
+                                    </a>
+                                    @endif
+                                </div>
+                                @if(!$kelengkapanIpc['can_print'])
+                                <a href="{{ url('/view-form-sample-IPC', $item->batch_number) }}" class="badge bg-gradient-warning text-white px-2 py-1" style="font-size: 10.5px; text-decoration: none; white-space: normal; line-height: 1.25; max-width: 195px;" title="{{ $kelengkapanIpc['badge_title'] }}">
+                                    <i class="material-icons text-xxs align-middle me-0.5">warning</i> {{ $kelengkapanIpc['badge_message'] }}
                                 </a>
                                 @endif
                             </div>

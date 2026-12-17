@@ -10,6 +10,8 @@ use App\QualityControlCheck;
 use App\AcuanLaporanIpc;
 use App\PengujianProdukJadi;
 use App\ItemPpj;
+use App\PemantauanStabilitas;
+use App\DetailPemantauanStabilitas;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class MikrobiologiController extends Controller
@@ -155,7 +157,7 @@ class MikrobiologiController extends Controller
     }
 
     /**
-     * Simpan/perbarui hasil uji mikroba per mikroba dan sinkronkan Log Reduksi (Clean Condition)
+     * Simpan/perbarui hasil uji mikroba per mikroba dan sinkronkan Log Reduksi (Dirty Condition)
      * ke pemeriksaan Quality Control (CPB) dan Pengujian Produk Jadi (Laporan IPC).
      */
     private function saveMikrobaResultsAndSync(Request $request, Produksi $produksi): void
@@ -200,9 +202,10 @@ class MikrobiologiController extends Controller
             $persenDirty = isset($item['persen_dirty']) && $item['persen_dirty'] !== '' ? $item['persen_dirty'] : null;
 
             // Nilai yang disinkronkan ke CPB (Quality Control) & IPC (Pengujian Produk Jadi)
-            // adalah Log Reduksi Clean Condition = awal_log - clean_log.
-            if ($awalLog !== null && $cleanLog !== null) {
-                $submittedLogs[$key] = (float) $awalLog - (float) $cleanLog;
+            // adalah Log Reduksi Dirty Condition = log(suspensi/awal) - log(dirty).
+            // Dirty tetap dipakai walaupun user tidak mengerjakan Clean terlebih dahulu.
+            if ($awalLog !== null && $dirtyLog !== null) {
+                $submittedLogs[$key] = (float) $awalLog - (float) $dirtyLog;
             }
 
             if (!empty($awalCfu) || !empty($awalLog) || !empty($cleanCfu) || !empty($dirtyCfu)) {
@@ -234,6 +237,9 @@ class MikrobiologiController extends Controller
 
         $this->syncQualityControl($produksi, $submittedLogs, $request->petugas);
         $this->syncPengujianProdukJadi($produksi, $submittedLogs);
+
+        // Pastikan Pantau Stabilitas tetap terbentuk ketika QC diisi lewat proses uji mikrobiologi.
+        $this->ensurePantauStabilitas($produksi);
     }
 
     public function proses($batch_number) {
@@ -598,6 +604,46 @@ class MikrobiologiController extends Controller
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Buat data Pemantauan Stabilitas jika produksi sudah punya pemeriksaan QC
+     * dan belum memiliki pantau stabilitas. Dipakai saat QC disinkronkan dari Uji Mikroba.
+     */
+    private function ensurePantauStabilitas(Produksi $produksi): void
+    {
+        $hasCheck = QualityControlCheck::where('produksi_id', $produksi->id)->exists();
+        if (!$hasCheck) {
+            return;
+        }
+
+        $alreadyExists = PemantauanStabilitas::where('produksi_id', $produksi->id)->exists();
+        if ($alreadyExists) {
+            return;
+        }
+
+        $firstRecord = QualityControlCheck::where('produksi_id', $produksi->id)
+            ->orderBy('id')
+            ->first();
+
+        if (!$firstRecord) {
+            return;
+        }
+
+        $pemantauan_stabilitas = PemantauanStabilitas::create([
+            'produksi_id'       => $firstRecord->produksi_id,
+            'pemeriksaan_qc_id' => $firstRecord->id,
+        ]);
+
+        $tgl_submit = \Carbon\Carbon::parse($firstRecord->created_at ?? now());
+
+        for ($i = 3; $i <= 24; $i += 3) {
+            DetailPemantauanStabilitas::create([
+                'pemantauan_stabilitas_id' => $pemantauan_stabilitas->id,
+                'bulan_ke'                 => $i,
+                'tanggal_jadwal'           => $tgl_submit->copy()->addMonths($i),
+            ]);
         }
     }
 

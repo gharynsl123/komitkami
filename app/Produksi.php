@@ -197,6 +197,95 @@ class Produksi extends Model
     }
 
     /**
+     * Memeriksa kelengkapan hasil Uji Mikroba pada form Pengujian Produk Jadi (Laporan IPC)
+     * untuk menentukan tombol Cetak Laporan IPC boleh muncul:
+     * - Item mikroba yang acuan (spesifikasi) nya "-" / kosong / null => tidak wajib diisi.
+     * - Item mikroba yang memiliki acuan => hasil pada ItemPpj harus ada isinya (bukan kosong / "-").
+     */
+    public function cekKelengkapanPengujianProdukJadiMikroba()
+    {
+        $mikroKeywords = ['E. Coli', 'S. Aureus', 'C. albicans', 'albicans', 'Escherichia', 'Staphylococcus', 'Candida'];
+        $reasons = [];
+        $missingParams = [];
+
+        $isMikro = function ($param) use ($mikroKeywords) {
+            foreach ($mikroKeywords as $kw) {
+                if (stripos((string) $param, $kw) !== false) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        $acuanList = $this->formula_bahan_baku_id
+            ? AcuanLaporanIpc::where('formula_id', $this->formula_bahan_baku_id)
+                ->where('section_name', 'Pengujian Produk Jadi')
+                ->get()
+            : collect();
+
+        $isValid = true;
+
+        if ($acuanList->isNotEmpty()) {
+            $ppjItems = ItemPpj::with('acuanLaporanIpc')
+                ->where('produksi_id', $this->id)
+                ->get();
+
+            foreach ($acuanList as $acuan) {
+                if (!$isMikro($acuan->pemeriksaan ?? '')) {
+                    continue;
+                }
+
+                // Acuan "-" / kosong / null => item mikroba tidak wajib diisi
+                if (self::isValueEmptyOrHyphen($acuan->spesifikasi)) {
+                    continue;
+                }
+
+                $item = $ppjItems->firstWhere('acuan_laporan_ipc_id', $acuan->id);
+
+                // Fallback: cocokkan berdasarkan nama parameter yang sama bila relasi acuan tidak sama persis
+                if (!$item) {
+                    $item = $ppjItems->first(function ($ppj) use ($acuan) {
+                        $paramItem = trim((string) optional($ppj->acuanLaporanIpc)->pemeriksaan);
+                        $paramAcuan = trim((string) $acuan->pemeriksaan);
+                        return $paramItem !== '' && strcasecmp($paramItem, $paramAcuan) === 0;
+                    });
+                }
+
+                $hasil = $item ? $item->hasil : null;
+                $hasilKosong = self::isValueEmptyOrHyphen($hasil)
+                    || strtolower(trim((string) $hasil)) === 'belum diisi';
+
+                if (!$item || $hasilKosong) {
+                    $isValid = false;
+                    $missingParams[] = $acuan->pemeriksaan;
+                    $reasons[] = 'Pengujian Produk Jadi: ' . $acuan->pemeriksaan . ' memiliki acuan namun hasil masih kosong atau "-"';
+                }
+            }
+        }
+
+        $missingParams = array_values(array_unique($missingParams));
+
+        $badgeType = 'none';
+        $badgeMessage = null;
+        $badgeTitle = null;
+
+        if (!$isValid) {
+            $badgeType = 'warning';
+            $badgeMessage = 'form pengujian produk jadi belum di kerjakan';
+            $badgeTitle = 'Lengkapi hasil Pengujian Produk Jadi terlebih dahulu: ' . implode(', ', $missingParams);
+        }
+
+        return [
+            'can_print'       => $isValid,
+            'badge_type'      => $badgeType,
+            'badge_message'   => $badgeMessage,
+            'badge_title'     => $badgeTitle,
+            'missing_params'  => $missingParams,
+            'pending_reasons' => $reasons,
+        ];
+    }
+
+    /**
      * Memeriksa kelengkapan produksi untuk tombol print Hasil Produksi:
      * 1. Quality Control:
      *    - Item apa pun yang nilai standarnya adalah '-' (atau kosong), maka nilai real boleh '-' atau kosong.

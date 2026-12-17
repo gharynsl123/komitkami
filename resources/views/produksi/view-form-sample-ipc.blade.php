@@ -560,6 +560,20 @@
                         </tr>
                     </thead>
                     <tbody>
+                        @php
+                            $ppjMikroKeywords = ['E. Coli', 'S. Aureus', 'C. albicans', 'albicans', 'Escherichia', 'Staphylococcus', 'Candida'];
+                            $isPpjMikro = function ($param) use ($ppjMikroKeywords) {
+                                foreach ($ppjMikroKeywords as $kw) {
+                                    if (stripos((string) $param, $kw) !== false) return true;
+                                }
+                                return false;
+                            };
+                            $ppjMikroCount = $acuanPengujian
+                                ->where('section_name', 'Pengujian Produk Jadi')
+                                ->filter(fn($a) => $isPpjMikro($a->pemeriksaan ?? ''))
+                                ->count();
+                            $lockPpjMikro = $ppjMikroCount >= 3;
+                        @endphp
                         @forelse($acuanPengujian as $items)
                         @if($items->section_name === "Pengujian Produk Jadi")
                         @php
@@ -578,18 +592,27 @@
                                 $angka = (int) preg_replace('/[^0-9]/', '', $items->spesifikasi);
                                 $spesifikasi = ceil(($angka / 100) * $produksi->batch_size);
                             }
+
+                            $isMikroPpjRow = $lockPpjMikro && $isPpjMikro($items->pemeriksaan ?? '');
+                            $ppjValue = $ppj->firstWhere('acuan_laporan_ipc_id', $items->id)->hasil ?? 'Belum Diisi';
                         @endphp
                         <tr>
-                            <td>{{$items->pemeriksaan}}</td>
+                            <td>
+                                {{$items->pemeriksaan}}
+                                @if($isMikroPpjRow)
+                                    <div class="text-xxs text-muted fst-italic">Diisi otomatis dari Uji Mikrobiologi</div>
+                                @endif
+                            </td>
                             <td>{{$spesifikasi}}</td>
                             <td>
                                 @if ($items->pemeriksaan == 'Jumlah')
                                 <input type="text" name="hasil_pj[]" class="form-control border border-1 py-2 px-2" value="{{$barangJadi->nilai_actual ?? 'Belum Diisi'}} {{$produksi->product->tipe}}" placeholder="jumlah barang" readonly>
                                 @else
-                                <input type="text" name="hasil_pj[]" @if($pengujianProdukJadi)
-                                    value="{{ $ppj->firstWhere('acuan_laporan_ipc_id', $items->id)->hasil ?? 'Belum Diisi' }}"
-                                    disabled @endif required placeholder="isi disini"
-                                    class="form-control border border-1 py-2 px-2">
+                                <input type="text" name="hasil_pj[]"
+                                    value="{{ $ppjValue }}"
+                                    @if($isMikroPpjRow) readonly data-lock-mikro="1" @else @if($pengujianProdukJadi) disabled @endif required @endif
+                                    placeholder="isi disini"
+                                    class="form-control border border-1 py-2 px-2 {{ $isMikroPpjRow ? 'bg-light' : '' }}">
                                 @endif
                                 <input type="text" name="acuan_laporan_ipc_id[]" value="{{$items->id}}" hidden>
                             </td>
@@ -634,7 +657,14 @@ document.addEventListener("DOMContentLoaded", function() {
 
         if (editBtn) {
             editBtn.addEventListener('click', () => {
-                inputs.forEach(i => i.disabled = false);
+                inputs.forEach(i => {
+                    if (i.dataset.lockMikro === '1') {
+                        i.disabled = false;      // pastikan tetap ikut terkirim
+                        i.readOnly = true;        // tapi tidak bisa diedit manual
+                        return;
+                    }
+                    i.disabled = false;
+                });
                 editBtn.classList.add('d-none');
                 saveBtn.classList.remove('d-none');
                 cencel.classList.remove('d-none');
@@ -642,7 +672,14 @@ document.addEventListener("DOMContentLoaded", function() {
             });
             if (cencel) {
                 cencel.addEventListener('click', () => {
-                    inputs.forEach(i => i.disabled = true);
+                    inputs.forEach(i => {
+                        if (i.dataset.lockMikro === '1') {
+                            i.readOnly = true;
+                            i.disabled = false; // readonly tetap terkirim saat submit normal
+                            return;
+                        }
+                        i.disabled = true;
+                    });
                     editBtn.classList.remove('d-none');
                     saveBtn.classList.add('d-none');
                     cencel.classList.add('d-none');

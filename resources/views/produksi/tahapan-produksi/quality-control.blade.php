@@ -1,6 +1,19 @@
 @php
     $formId   = 'form-quality-' . uniqid();
     $isUpdate = $pemeriksaanQualityControl->isNotEmpty();
+
+    $mikroKeywords = ['E. Coli', 'S. Aureus', 'C. albicans', 'albicans'];
+    $qcCollection = $isUpdate
+        ? $pemeriksaanQualityControl->map(fn($x) => $x->qualityControl)
+        : $quality;
+    $isMikroParam = function ($param) use ($mikroKeywords) {
+        foreach ($mikroKeywords as $kw) {
+            if (stripos((string) $param, $kw) !== false) return true;
+        }
+        return false;
+    };
+    $mikroParamCount = $qcCollection->filter(fn($qc) => $isMikroParam($qc->parameter_pengujian ?? ''))->count();
+    $lockMikroRows = $mikroParamCount >= 3;
 @endphp
 
 @if(Auth::user()->hasAnyRole(['Quality Control', 'Admin']))
@@ -41,26 +54,34 @@
                                     $spesifikasi = $produksiSaatini->product->ukuran;
                                 }
                             }
+
+                            $isMikroRow = $isMikroParam($qc->parameter_pengujian ?? '');
+                            $lockRow = $lockMikroRows && $isMikroRow;
                         @endphp
 
                         <tr data-index="{{ $rowId }}">
-                            <td>{{ $qc->parameter_pengujian }}</td>
+                            <td>
+                                {{ $qc->parameter_pengujian }}
+                                @if($lockRow)
+                                    <div class="text-xxs text-muted fst-italic">Diisi otomatis dari Uji Mikrobiologi</div>
+                                @endif
+                            </td>
                             <td>{{ $spesifikasi }}</td>
 
                             <td>
                                 <input type="text"
                                     name="quality[{{ $rowId }}][nilai_real]"
-                                    class="form-control px-2 border"
+                                    class="form-control px-2 border {{ $lockRow ? 'bg-light' : '' }}"
                                     value="{{ $isUpdate ? $item->nilai_real : '' }}"
-                                    @if($isUpdate) disabled @endif>
+                                    @if($lockRow) readonly data-lock-mikro="1" @elseif($isUpdate) disabled @endif>
                             </td>
 
                             <td>
                                 <input type="text"
                                     name="quality[{{ $rowId }}][petugas_qc]"
-                                    class="form-control px-2 border"
+                                    class="form-control px-2 border {{ $lockRow ? 'bg-light' : '' }}"
                                     value="{{ $isUpdate ? $item->petugas_qc : '' }}"
-                                    @if($isUpdate) disabled @endif>
+                                    @if($lockRow) readonly data-lock-mikro="1" @elseif($isUpdate) disabled @endif>
                             </td>
 
                             @if(!$isUpdate)

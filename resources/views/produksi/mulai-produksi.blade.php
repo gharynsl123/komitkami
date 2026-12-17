@@ -362,6 +362,13 @@ function toggleEdit(formId) {
     });
 
     inputs.forEach(input => {
+        if (input.dataset.lockMikro === '1') {
+            input.setAttribute('readonly', true);
+            input.removeAttribute('disabled');
+            input.classList.add('bg-light');
+            input.setAttribute('data-original', input.value);
+            return;
+        }
         input.removeAttribute('disabled');
         input.classList.add('bg-white');
         input.setAttribute('data-original', input.value);
@@ -395,6 +402,13 @@ function cancelEdit(formId) {
     inputs.forEach(input => {
         const original = input.getAttribute('data-original');
         if (original !== null) input.value = original;
+        if (input.dataset.lockMikro === '1') {
+            input.readOnly = true;
+            input.removeAttribute('disabled');
+            input.classList.remove('bg-white');
+            input.classList.add('bg-light');
+            return;
+        }
         input.setAttribute('disabled', true);
         input.classList.remove('bg-white');
     });
