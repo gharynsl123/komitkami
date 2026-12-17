@@ -208,17 +208,12 @@
         }
 
         .col-ed {
-            width: 8.5%;
-            text-align: center;
-        }
-
-        .col-petugas {
-            width: 9.5%;
+            width: 10.5%;
             text-align: center;
         }
 
         .col-keterangan {
-            width: 11%;
+            width: 18.5%;
             text-align: left;
         }
 

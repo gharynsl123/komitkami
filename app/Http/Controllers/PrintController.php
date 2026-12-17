@@ -672,7 +672,7 @@ class PrintController extends Controller
         return $this->streamFullPageTablePdf(
             'print.print-catatan-batch-produksi',
             ['produksiList' => $produksiList],
-            8,
+            7,
             'Catatan Batch Produksi.pdf'
         );
     }
