@@ -93,6 +93,31 @@
     </div>
 </div>
 
+@if(Auth::user()->hasAnyRole(['Quality Control', 'Admin', 'Production Manager']))
+<div class="card p-3 shadow-sm border-0 mb-3">
+    <div class="row align-items-end g-2">
+        <div class="col-md-3 col-sm-6">
+            <label for="bulkStartDate" class="form-label text-xs font-weight-bold text-secondary mb-1">Tanggal Produksi (Dari)</label>
+            <input type="date" id="bulkStartDate" class="form-control form-control-sm border px-2" value="{{ date('Y-m-d') }}">
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <label for="bulkEndDate" class="form-label text-xs font-weight-bold text-secondary mb-1">Sampai Tanggal</label>
+            <input type="date" id="bulkEndDate" class="form-control form-control-sm border px-2" value="{{ date('Y-m-d') }}">
+        </div>
+        <div class="col-md-3 col-sm-6 d-flex gap-2">
+            <button type="button" id="btnBulkDownload" class="btn bg-gradient-success btn-sm m-0 flex-grow-1 d-inline-flex align-items-center justify-content-center" style="height: 34px;">
+                <i class="material-icons text-sm me-1">folder_zip</i> Bulk Download Sertifikat
+            </button>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div id="bulkStatusText" class="text-xs text-secondary mb-0">
+                Mengunduh semua sertifikat siap cetak sesuai tanggal dalam 1 file ZIP.
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+
 <div class="card p-3 shadow-sm border-0">
     <div class="table-responsive">
         <table class="table table-riwayat mb-0" id="dataTable">
@@ -210,6 +235,83 @@ $(document).ready(function() {
         // Exact match or empty
         table.column(2).search(val ? '^' + $.fn.dataTable.util.escapeRegex(val) + '$' : '', true, false).draw();
     });
+
+    // Bulk Download Sertifikat Analis berdasarkan tanggal produksi
+    const bulkStartEl = document.getElementById('bulkStartDate');
+    const bulkEndEl = document.getElementById('bulkEndDate');
+    const btnBulk = document.getElementById('btnBulkDownload');
+    const bulkStatusEl = document.getElementById('bulkStatusText');
+
+    if (bulkStartEl && bulkEndEl) {
+        bulkStartEl.addEventListener('change', function() {
+            if (!bulkEndEl.value || bulkEndEl.value < bulkStartEl.value) {
+                bulkEndEl.value = bulkStartEl.value;
+            }
+        });
+    }
+
+    if (btnBulk && bulkStartEl) {
+        btnBulk.addEventListener('click', async function() {
+            const start = bulkStartEl.value;
+            const end = bulkEndEl && bulkEndEl.value ? bulkEndEl.value : start;
+
+            if (!start) {
+                if (bulkStatusEl) {
+                    bulkStatusEl.className = 'text-xs text-danger fw-bold mb-0';
+                    bulkStatusEl.textContent = 'Pilih tanggal produksi terlebih dahulu.';
+                }
+                return;
+            }
+            if (end < start) {
+                if (bulkStatusEl) {
+                    bulkStatusEl.className = 'text-xs text-danger fw-bold mb-0';
+                    bulkStatusEl.textContent = 'Tanggal akhir tidak boleh lebih kecil dari tanggal awal.';
+                }
+                return;
+            }
+
+            const originalHtml = btnBulk.innerHTML;
+            btnBulk.disabled = true;
+            btnBulk.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> Mengecek...';
+
+            try {
+                const checkUrl = `{{ route('qc.sertifikat.bulk') }}?tanggal_awal=${encodeURIComponent(start)}&tanggal_akhir=${encodeURIComponent(end)}&check=1`;
+                const res = await fetch(checkUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                const data = await res.json();
+
+                if (!res.ok || !data || !data.count) {
+                    if (bulkStatusEl) {
+                        bulkStatusEl.className = 'text-xs text-warning fw-bold mb-0';
+                        bulkStatusEl.textContent = 'Tidak ada sertifikat QC siap cetak pada tanggal tersebut.';
+                    }
+                    btnBulk.disabled = false;
+                    btnBulk.innerHTML = originalHtml;
+                    return;
+                }
+
+                if (bulkStatusEl) {
+                    bulkStatusEl.className = 'text-xs text-success fw-bold mb-0';
+                    bulkStatusEl.textContent = `Menyiapkan ${data.count} file PDF dalam 1 arsip ZIP...`;
+                }
+                btnBulk.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status"></span> Mengunduh (${data.count})...`;
+
+                const downloadUrl = `{{ route('qc.sertifikat.bulk') }}?tanggal_awal=${encodeURIComponent(start)}&tanggal_akhir=${encodeURIComponent(end)}`;
+                window.location.href = downloadUrl;
+
+                setTimeout(function() {
+                    btnBulk.disabled = false;
+                    btnBulk.innerHTML = originalHtml;
+                }, Math.min(8000, Math.max(2000, data.count * 250)));
+            } catch (err) {
+                if (bulkStatusEl) {
+                    bulkStatusEl.className = 'text-xs text-danger fw-bold mb-0';
+                    bulkStatusEl.textContent = 'Gagal memeriksa data sertifikat. Silakan coba lagi.';
+                }
+                btnBulk.disabled = false;
+                btnBulk.innerHTML = originalHtml;
+            }
+        });
+    }
 });
 </script>
 @endsection

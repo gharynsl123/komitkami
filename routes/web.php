@@ -194,6 +194,7 @@ Route::get('/print-rekap-po', 'PrintController@rekaporder')->name('rekap.print')
 Route::get('/print-unpaid-po', 'PrintController@unpaid')->name('unpaid.print');
 Route::get('/print-laporan-produksi/{batchnumber}', 'PrintController@laporanProduksi');
 Route::get('/print-sertifikat-qc/{batchnumber}', 'PrintController@serfifikatQc');
+Route::get('/print-sertifikat-qc-bulk', 'PrintController@bulkSertifikatQc')->name('qc.sertifikat.bulk');
 Route::get('/print-laporan-ipc/{batchnumber}', 'PrintController@laporanIpc');
 Route::get('/print-kartu-stok/{slug}', 'PrintController@kartuStok');
 Route::get('/print-kartu-stok-product/{name}', 'PrintController@kartuStokProduct');

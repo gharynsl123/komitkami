@@ -135,26 +135,37 @@
                 $no = 1;
             @endphp
             @forelse($specifications as $index => $spec)
-            @php
-            if($spec->spesifikasi == '-' || strtolower($spec->parameter) == 'suhu'){
-                continue;
-            }
-            if (strtolower($spec->section_name) == 'organolepis' || strtolower($spec->section_name) == 'bahan kemas') {
-                $spec->section_name = '';
-            }
-            if (strtolower($spec->parameter) == 'spesifikasi') {
-                $spec->parameter = '';
-            }
-            @endphp
-            <tr>
-                <td style="text-align: center;">{{ $no ++ }}</td>
-                <td>{{ $spec->section_name }} {{ $spec->parameter }}</td>
-                <td>{{ $spec->spesifikasi }}</td>
-            </tr>
+                @php
+                    $section = strtolower(trim($spec->section_name ?? ''));
+                    $param = strtolower(trim($spec->parameter ?? ''));
+
+                    if ($spec->spesifikasi == '-' || $param == 'suhu') {
+                        continue;
+                    }
+
+                    if (str_contains($section, 'viscosity')) {
+                        if (str_contains($param, 'spindle') || str_contains($param, 'speed')) {
+                            continue;
+                        }
+                    }
+
+                    if ($section == 'organolepis' || $section == 'bahan kemas') {
+                        $spec->section_name = '';
+                    }
+
+                    if ($param == 'spesifikasi') {
+                        $spec->parameter = '';
+                    }
+                @endphp
+                <tr>
+                    <td style="text-align: center;">{{ $no++ }}</td>
+                    <td>{{ trim(($spec->section_name ?? '') . ' ' . ($spec->parameter ?? '')) }}</td>
+                    <td>{{ $spec->spesifikasi }}</td>
+                </tr>
             @empty
-            <tr>
-                <td colspan="3" style="text-align: center;">Belum ada data spesifikasi.</td>
-            </tr>
+                <tr>
+                    <td colspan="3" style="text-align: center;">Belum ada data spesifikasi.</td>
+                </tr>
             @endforelse
         </tbody>
     </table>

@@ -58,14 +58,14 @@
         <tr>
             <td colspan="3">
                 <div class="header">
-                    <img src="{{ public_asset('images/KING-DATAR.png') }}" style="width: 200px;" alt="Logo KomitKami">
+                    <img src="{{ $logoSrc ?? public_asset('images/KING-DATAR.png') }}" style="width: 200px;" alt="Logo KomitKami">
                     <div class="title">Sertifikat Analisis</div>
                 </div>
 
                 <p style="margin:0; padding:0; font-size:0.9rem;">No Dokumen : KIG-QC-F-07-01-01</p>
                 @php
-                    $name = $produksi->product->name;
-                    $tipe = $produksi->product->tipe;
+                    $name = optional($produksi->product)->name ?? '-';
+                    $tipe = optional($produksi->product)->tipe ?? '';
 
                     // ambil ukuran (contoh: 500 ml)
                     preg_match('/\d+\s*[a-zA-Z]+/', $name, $matchUkuran);
@@ -97,7 +97,7 @@
         <tr>
             <td style="font-size:0.9rem; padding: 4px 4px; border: none;">Expired Date</td>
             <td colspan="2" style="font-size:0.9rem; padding: 4px 4px; border: none;">:
-                {{ \Carbon\Carbon::parse($produksi->tanggal_expired)->format('m / Y') }}</td>
+                {{ $produksi->tanggal_expired ? \Carbon\Carbon::parse($produksi->tanggal_expired)->format('m / Y') : '-' }}</td>
         </tr>
         </td>
         </tr>
@@ -110,13 +110,16 @@
         </thead>
         <tbody>
             @foreach($dataQC as $item)
+                @if(!$item->qualityControl)
+                    @continue
+                @endif
                 @php
                     $namaParameter = strtolower($item->qualityControl->parameter_pengujian);
 
                     $spesifikasi = $item->qualityControl->nilai_standart;
                     if ($spesifikasi === 'otomatis') {
                         if ($item->qualityControl->parameter_pengujian === 'Volume') {
-                            $spesifikasi = $produksi->product->ukuran;
+                            $spesifikasi = optional($produksi->product)->ukuran ?? '-';
                         }
                     }
                 @endphp
