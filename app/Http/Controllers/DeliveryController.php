@@ -14,12 +14,14 @@ use App\Order;
 use App\User;
 use Illuminate\Support\Facades\Storage;
 use PDF;
+use Webklex\PDFMerger\Facades\PDFMergerFacade as PDFMerger;
 use App\Deliveries;
 use App\DeliveryItems;
 use App\DeliveryInvoices;
 use App\ManualInvoiceItem;
 use App\Product;
 use App\LogWebsite;
+use App\Produksi;
 class DeliveryController extends Controller
 {
     public function __construct()
@@ -300,7 +302,16 @@ class DeliveryController extends Controller
 
     public function letter($slug)
     {
-        $delivery = Deliveries::with(['items.order.product', 'items.order.user', 'invoice'])->where('slug', $slug)->firstOrFail();
+        ini_set('memory_limit', '512M');
+        ini_set('max_execution_time', '300');
+
+        $delivery = Deliveries::with([
+            'items.order.product',
+            'items.order.user',
+            'items.stockOuts.stockInProduct.produksi.product',
+            'items.stockOuts.stockInProduct.produksi.checkQualityControl.qualityControl',
+            'invoice',
+        ])->where('slug', $slug)->firstOrFail();
 
         // Render kedua view menjadi HTML
         $html1 = view('delivery.surat-jalan', compact('delivery'))->render();
@@ -308,9 +319,87 @@ class DeliveryController extends Controller
 
         $combinedHtml = $html1 . $html2;
 
-        $pdf = PDF::loadHTML($combinedHtml);
+        $mainPdf = PDF::loadHTML($combinedHtml)->output();
 
-        return $pdf->stream('surat-jalan-dan-terima-barang.pdf');
+        $sertifikatGroups = $this->collectSertifikatGroups($delivery);
+
+        // Jika tidak ada batch produksi yang punya QC, tetap kembalikan dokumen SJ seperti sebelumnya
+        if ($sertifikatGroups->isEmpty()) {
+            return response($mainPdf, 200)
+                ->header('Content-Type', 'application/pdf')
+                ->header('Content-Disposition', 'inline; filename="surat-jalan-dan-terima-barang.pdf"');
+        }
+
+        $merger = PDFMerger::init();
+        $merger->addString($mainPdf, 'all');
+
+        $sertifikatAssets = $this->getSertifikatAssets();
+
+        foreach ($sertifikatGroups as $group) {
+            $produksi = $group['produksi'];
+            $batchnumber = $produksi->batch_number ?: (string) $produksi->id;
+            $dataQC = $produksi->checkQualityControl
+                ->sortBy(function ($item) {
+                    return $item->qualityControl->urutan ?? 9999;
+                })
+                ->values();
+
+            $sertifikatHtml = view('print.print-sertifikat-analis', array_merge([
+                'dataQC' => $dataQC,
+                'batchnumber' => $batchnumber,
+                'produksi' => $produksi,
+            ], $sertifikatAssets))->render();
+
+            $sertifikatPdf = PDF::loadHTML($sertifikatHtml)->setPaper('A4', 'portrait')->output();
+            $merger->addString($sertifikatPdf, 'all');
+
+            unset($sertifikatHtml, $sertifikatPdf, $dataQC, $produksi);
+        }
+
+        $merged = $merger->merge();
+        $output = $merger->output();
+
+        $safeSj = preg_replace('/[\/\\\\:*?"<>|]/', '-', (string) ($delivery->no_sj ?: $delivery->slug));
+        $filename = 'Surat Jalan + Sertifikat Analis - ' . $safeSj . '.pdf';
+
+        return response($output, 200)
+            ->header('Content-Type', 'application/pdf')
+            ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
+    }
+
+    /**
+     * Ambil daftar produksi (batch) unik yang dipakai pada delivery ini untuk sertifikat analis.
+     * Hanya batch yang memiliki data QC (checkQualityControl) yang disertakan.
+     */
+    private function collectSertifikatGroups(Deliveries $delivery)
+    {
+        return $delivery->items
+            ->flatMap(function ($item) {
+                return $item->stockOuts->map(function ($stockOut) {
+                    return optional($stockOut->stockInProduct)->produksi;
+                });
+            })
+            ->filter(function ($produksi) {
+                return $produksi
+                    && $produksi->relationLoaded('checkQualityControl')
+                    && $produksi->checkQualityControl->isNotEmpty();
+            })
+            ->unique('id')
+            ->sortBy('batch_number')
+            ->values()
+            ->map(function ($produksi) {
+                return ['produksi' => $produksi];
+            });
+    }
+
+    private function getSertifikatAssets(): array
+    {
+        return [
+            'logoSrc'    => public_asset('images/KING-DATAR.png'),
+            'logoMmiSrc' => public_asset('images/logo kop surat MMI transparan.png'),
+            'bgLeftSrc'  => public_asset('images/kop-surat-jalan-kiri.png'),
+            'bgRightSrc' => public_asset('images/kop-surat-jalan.png'),
+        ];
     }
 
     public function printInvoice($slug)

@@ -76,6 +76,19 @@
             width: 110px;
         }
 
+        .meta-prod-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+
+        .meta-prod-table td {
+            border: none;
+            padding: 1.5px 0;
+            font-size: 11pt;
+            vertical-align: top;
+        }
+
         .meta-colon {
             width: 12px;
             text-align: center;
@@ -232,7 +245,7 @@
     </table>
 
     {{-- Metadata Produk & Batch (Tanpa Garis) --}}
-    <table class="meta-doc-table">
+    <table class="meta-prod-table">
         <tr>
             <td class="meta-doc-label">Nama Produk</td>
             <td class="meta-colon">:</td>
@@ -301,7 +314,17 @@
         <tr>
             <td class="decision-label">Keputusan</td>
             <td class="meta-colon">:</td>
-            <td>DITERIMA / DITOLAK *) Lingkari yang sesuai</td>
+            <td>
+                DITERIMA /
+                <span style="
+                    text-decoration: line-through;
+                    text-decoration-color: black;
+                    text-decoration-thickness: 10px;
+                    color: black;
+                ">
+                    DITOLAK
+                </span>
+            </td>
         </tr>
         <tr>
             <td class="decision-label">Pelulusan dengan catatan</td>
