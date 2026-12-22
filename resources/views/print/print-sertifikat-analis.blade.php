@@ -3,109 +3,265 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Sertifikat Analisis</title>
+    <title>Sertifikat Analis</title>
     <style>
+        @page {
+            size: A4 portrait;
+            margin: 21px 46px 36px 47px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
         body {
-            font-family: Arial, sans-serif;
-            font-size: 16px;
-            color: #000;
-            margin: 40px;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 11pt;
+            color: #000000;
+            line-height: 1.4;
         }
 
-        .title {
-            font-size: 20px;
-            font-weight: bold;
-            text-align: center;
-            margin-bottom: 20px;
-            text-transform: uppercase;
+        .bg-top-left {
+            position: fixed;
+            top: -22px;
+            left: -46px;
+            width: 38px;
+            z-index: -2;
         }
 
-        .info {
-            margin-bottom: 20px;
+        .bg-bottom-right {
+            position: fixed;
+            bottom: -36px;
+            right: -46px;
+            width: 215px;
+            z-index: -1;
         }
 
-        .info p {
-            margin: 2px 0;
-        }
-
-        table {
+        .header-table {
             width: 100%;
             border-collapse: collapse;
+            margin-bottom: 6px;
         }
 
-        table,
-        th,
-        td {
-            border: 1px solid #000;
-            text-align: left;
-            padding: 5px;
+        .header-table td {
+            border: none;
+            vertical-align: top;
+            padding: 0;
         }
 
-        thead>tr>th {
+        .doc-title {
+            text-align: center;
+            font-size: 15pt;
             font-weight: bold;
-            padding: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            margin: 12px 0 12px 0;
+            color: #000000;
+        }
+
+        .meta-doc-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+
+        .meta-doc-table td {
+            border: none;
+            padding: 1.5px 0;
+            font-size: 9pt;
+            vertical-align: top;
+        }
+
+        .meta-doc-label {
+            width: 110px;
+        }
+
+        .meta-colon {
+            width: 12px;
             text-align: center;
         }
 
-        tfoot>tr>td {
-            padding: 1.5rem 0.5rem;
+        .analysis-table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1px solid #000000;
+            margin-bottom: 14px;
+            table-layout: fixed;
+        }
+
+        .analysis-table th,
+        .analysis-table td {
+            border: 1px solid #000000;
+            color: #000000;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+
+        .analysis-table thead th {
+            text-align: center;
+            font-weight: bold;
+            font-size: 11pt;
+            padding: 8px 6px;
+            vertical-align: middle;
+        }
+
+        .analysis-table tbody td {
+            text-align: left;
+            font-size: 11pt;
+            padding: 7px 8px;
+            vertical-align: middle;
+        }
+
+        .decision-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 22px;
+        }
+
+        .decision-table td {
+            border: none;
+            padding: 5px 0;
+            font-size: 11pt;
+            vertical-align: top;
+        }
+
+        .decision-label {
+            width: 195px;
+        }
+
+        .signature-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 6px;
+        }
+
+        .signature-table td {
+            border: none;
+            width: 50%;
+            text-align: center;
+            font-size: 11pt;
+            vertical-align: top;
+            padding: 0;
+        }
+
+        .signature-space {
+            height: 62px;
         }
     </style>
 </head>
 
 <body>
-    <table>
+    @php
+        $bgLeft = $bgLeftSrc ?? public_asset('images/kop-surat-jalan-kiri.png');
+        $bgRight = $bgRightSrc ?? public_asset('images/kop-surat-jalan.png');
+        $logoMain = $logoSrc ?? public_asset('images/KING-DATAR.png');
+        $logoRight = $logoMmiSrc ?? public_asset('images/logo kop surat MMI transparan.png');
+
+        $name = optional($produksi->product)->name ?? '-';
+        $tipe = optional($produksi->product)->tipe ?? '';
+
+        // Ambil ukuran (contoh: 500 ml)
+        preg_match('/\d+\s*[a-zA-Z]+/', $name, $matchUkuran);
+        $ukuran = $matchUkuran[0] ?? '';
+
+        // Hapus isi dalam () dan ukuran dari nama produk
+        $cleanName = preg_replace('/\s*\([^)]*\)/', '', $name);
+        $cleanName = preg_replace('/\s*\d+\s*[a-zA-Z]+/', '', $cleanName);
+        $cleanName = trim($cleanName);
+
+        // Format kemasan
+        $kemasan = trim(ucfirst($tipe) . ($ukuran ? ' ' . strtoupper($ukuran) : ''));
+        $kemasan = $kemasan !== '' ? $kemasan : '-';
+
+        // Aturan Nomor Sertifikat: SA/{3 angka belakang nomor batch}/{bulan produksi romawi}/{2 angka belakang tahun}
+        $batchClean = preg_replace('/\s+/', '', (string) ($batchnumber ?? ''));
+        $lastThreeBatch = strlen($batchClean) >= 3
+            ? substr($batchClean, -3)
+            : str_pad($batchClean, 3, '0', STR_PAD_LEFT);
+
+        $romawiBulan = [
+            1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV',
+            5 => 'V', 6 => 'VI', 7 => 'VII', 8 => 'VIII',
+            9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII',
+        ];
+
+        $prodCarbon = $produksi->tanggal_produksi ? \Carbon\Carbon::parse($produksi->tanggal_produksi) : null;
+        $dateForNumber = $prodCarbon ?: \Carbon\Carbon::now();
+        $bulanRomawi = $romawiBulan[(int) $dateForNumber->format('n')] ?? 'I';
+        $tahun2Digit = $dateForNumber->format('y');
+
+        $noSertifikat = 'SA/' . $lastThreeBatch . '/' . $bulanRomawi . '/' . $tahun2Digit;
+        $tanggalTerbit = $prodCarbon ? $prodCarbon->copy()->locale('id')->translatedFormat('d F Y') : '-';
+    @endphp
+
+    {{-- Background Kiri Atas & Kanan Bawah --}}
+    <img src="{{ $bgLeft }}" class="bg-top-left" alt="">
+    <img src="{{ $bgRight }}" class="bg-bottom-right" alt="">
+
+    {{-- Header Logo Kiri & Kanan --}}
+    <table class="header-table">
         <tr>
-            <td colspan="3">
-                <div class="header">
-                    <img src="{{ $logoSrc ?? public_asset('images/KING-DATAR.png') }}" style="width: 200px;" alt="Logo KomitKami">
-                    <div class="title">Sertifikat Analisis</div>
-                </div>
+            <td style="width: 75%; text-align: left;">
+                <img src="{{ $logoMain }}" style="width: 280px; height: auto;" alt="Logo KomitKami">
+            </td>
+            <td style="width: 25%; text-align: right;">
+                <img src="{{ $logoRight }}" style="width: 82px; height: auto; opacity: 0.45;" alt="Medical Manufacture Indonesia">
+            </td>
+        </tr>
+    </table>
 
-                <p style="margin:0; padding:0; font-size:0.9rem;">No Dokumen : KIG-QC-F-07-01-01</p>
-                @php
-                    $name = optional($produksi->product)->name ?? '-';
-                    $tipe = optional($produksi->product)->tipe ?? '';
+    <div class="doc-title">SERTIFIKAT ANALIS</div>
 
-                    // ambil ukuran (contoh: 500 ml)
-                    preg_match('/\d+\s*[a-zA-Z]+/', $name, $matchUkuran);
-                    $ukuran = $matchUkuran[0] ?? '';
-
-                    // hapus isi dalam ()
-                    $cleanName = preg_replace('/\s*\([^)]*\)/', '', $name);
-
-                    // hapus ukuran dari nama produk
-                    $cleanName = preg_replace('/\s*\d+\s*[a-zA-Z]+/', '', $cleanName);
-
-                    $cleanName = trim($cleanName);
-
-                    // format kemasan
-                    $kemasan = ucfirst($tipe) . ($ukuran ? ' ' . strtoupper($ukuran) : '');
-                @endphp
+    {{-- Metadata Dokumen (Tanpa Garis) --}}
+    <table class="meta-doc-table">
         <tr>
-            <td style="font-size:0.9rem; width: 35%; padding: 4px 4px; border: none;">Nama Produk</td>
-            <td colspan="2" style="font-size:0.9rem; padding: 4px 4px; border: none;">: {{ $cleanName }}</td>
+            <td class="meta-doc-label">No. Dokumen</td>
+            <td class="meta-colon">:</td>
+            <td>KIG-QC-F-07-01 &ndash; Rev. 02</td>
         </tr>
         <tr>
-            <td style="font-size:0.9rem; padding: 4px 4px; border: none;">Kemasan</td>
-            <td colspan="2" style="font-size:0.9rem; padding: 4px 4px; border: none;">: {{ $kemasan }}</td>
+            <td class="meta-doc-label">No. Sertifikat</td>
+            <td class="meta-colon">:</td>
+            <td>{{ $noSertifikat }}</td>
         </tr>
         <tr>
-            <td style="font-size:0.9rem; padding: 4px 4px; border: none;">No Batch</td>
-            <td colspan="2" style="font-size:0.9rem; padding: 4px 4px; border: none;">: {{ $batchnumber }}</td>
+            <td class="meta-doc-label">Tanggal Terbit</td>
+            <td class="meta-colon">:</td>
+            <td>{{ $tanggalTerbit }}</td>
+        </tr>
+    </table>
+
+    {{-- Metadata Produk & Batch (Tanpa Garis) --}}
+    <table class="meta-doc-table">
+        <tr>
+            <td class="meta-doc-label">Nama Produk</td>
+            <td class="meta-colon">:</td>
+            <td>{{ $cleanName !== '' ? $cleanName : '-' }}</td>
         </tr>
         <tr>
-            <td style="font-size:0.9rem; padding: 4px 4px; border: none;">Expired Date</td>
-            <td colspan="2" style="font-size:0.9rem; padding: 4px 4px; border: none;">:
-                {{ $produksi->tanggal_expired ? \Carbon\Carbon::parse($produksi->tanggal_expired)->format('m / Y') : '-' }}</td>
+            <td class="meta-doc-label">Kemasan</td>
+            <td class="meta-colon">:</td>
+            <td>{{ $kemasan }}</td>
         </tr>
-        </td>
+        <tr>
+            <td class="meta-doc-label">No Batch</td>
+            <td class="meta-colon">:</td>
+            <td>{{ $batchnumber ?? '-' }}</td>
         </tr>
+        <tr>
+            <td class="meta-doc-label">Expired Date</td>
+            <td class="meta-colon">:</td>
+            <td>{{ $produksi->tanggal_expired ? \Carbon\Carbon::parse($produksi->tanggal_expired)->format('m / Y') : '-' }}</td>
+        </tr>
+    </table>
+
+    {{-- Tabel Pengujian (Hanya Bagian Ini yang Memiliki Border) --}}
+    <table class="analysis-table">
         <thead>
             <tr>
-                <th>PENGUJIAN</th>
-                <th>SPESIFIKASI</th>
-                <th>HASIL</th>
+                <th style="width: 34%;">PENGUJIAN</th>
+                <th style="width: 33%;">SPESIFIKASI</th>
+                <th style="width: 33%;">HASIL</th>
             </tr>
         </thead>
         <tbody>
@@ -122,6 +278,10 @@
                             $spesifikasi = optional($produksi->product)->ukuran ?? '-';
                         }
                     }
+
+                    if (str_contains($item->nilai_real, ".")) {
+                        $item->nilai_real = str_replace(".", ",", $item->nilai_real);
+                    }
                 @endphp
 
                 @if(Str::contains($namaParameter, 'uji') && !Str::contains($namaParameter, 'uji ddh'))
@@ -134,29 +294,36 @@
                 </tr>
             @endforeach
         </tbody>
-        <tfoot>
-            <tr>
-                <td colspan="3">Keputusan : DITERIMA / DITOLAK *) Lingkari yang sesuai</td>
-            </tr>
-            <tr class="borderless">
-                <td style="border:0; display:flex;">
-                    <p>Pelulusan dengan Catatan :</p>
-                    <div>
-                        <p>Pengujian Dilakukan Oleh,</p>
-                        <br><br><br>
-                        <p style="padding: 0 20px;">Quality Control</p>
-                    </div>
-                </td>
-                <td colspan="2" style="border:0; padding:0 0.5rem;">
-                    <p>&nbsp;</p>
-                    <div style="text-align: center; padding: 0px 3rem ;">
-                        <p>Mengetahui,</p>
-                        <br><br><br><br>
-                        <p>Quality Assurance</p>
-                    </div>
-                </td>
-            </tr>
-        </tfoot>
+    </table>
+
+    {{-- Keputusan & Catatan (Tanpa Garis) --}}
+    <table class="decision-table">
+        <tr>
+            <td class="decision-label">Keputusan</td>
+            <td class="meta-colon">:</td>
+            <td>DITERIMA / DITOLAK *) Lingkari yang sesuai</td>
+        </tr>
+        <tr>
+            <td class="decision-label">Pelulusan dengan catatan</td>
+            <td class="meta-colon">:</td>
+            <td></td>
+        </tr>
+    </table>
+
+    {{-- Tanda Tangan QC & QA (Tanpa Garis) --}}
+    <table class="signature-table">
+        <tr>
+            <td>
+                <div>Pengujian dilakukan oleh,</div>
+                <img src="{{ 'images/Tsabita.png' }}" alt="Signature Tsabita" style="width: 60%;">
+                <div>Quality Control</div>
+            </td>
+            <td>
+                <div>Mengetahui,</div>
+                <img src="{{ 'images/ttd yuni sertifikat.png' }}" alt="Signature Yuni" style="width: 60%;">
+                <div>Quality Assurance</div>
+            </td>
+        </tr>
     </table>
 </body>
 

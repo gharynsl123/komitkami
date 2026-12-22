@@ -323,14 +323,13 @@ class PrintController extends Controller
             return $item->qualityControl->urutan ?? 9999;
         })->values();
 
-        $logoSrc = public_asset('images/KING-DATAR.png');
+        $assets = $this->getSertifikatAssets();
 
-        $pdf = Pdf::loadView('print.print-sertifikat-analis', [
+        $pdf = Pdf::loadView('print.print-sertifikat-analis', array_merge([
             'dataQC' => $dataQC,
             'batchnumber' => $batchnumber,
             'produksi' => $produksi,
-            'logoSrc' => $logoSrc,
-        ]);
+        ], $assets));
 
         return $pdf->stream('Sertifikat Analis - ' . $batchnumber . '.pdf', [
             'Content-Type' => 'application/pdf'
@@ -339,8 +338,8 @@ class PrintController extends Controller
 
     /**
      * Bulk download Sertifikat Analis dalam 1 arsip ZIP berdasarkan tanggal produksi.
-     * Dioptimalkan: lepas session lock lebih awal, eager load tanpa N+1, cache logo sekali,
-     * ZIP mode CM_STORE (tanpa re-kompresi CPU berat), serta hapus file sementara otomatis.
+     * Mendukung mode check=1 (mengembalikan daftar ID + token untuk chunking bertahap
+     * agar tidak terkena Request/Connection Timeout di web server hosting).
      */
     public function bulkSertifikatQc(Request $request)
     {
@@ -354,40 +353,34 @@ class PrintController extends Controller
             ? Carbon::parse($request->input('tanggal_akhir'))->toDateString()
             : $startDate;
 
-        // Mode pre-check ringan agar UI bisa langsung cek ketersediaan data tanpa render PDF
+        $this->cleanupStaleBulkTmp();
+
+        // Mode pre-check ringan: kembalikan jumlah & daftar ID untuk diproses per chunk di browser
         if ($request->boolean('check')) {
-            $count = Produksi::whereHas('checkQualityControl')
+            $ids = Produksi::whereHas('checkQualityControl')
                 ->whereDate('tanggal_produksi', '>=', $startDate)
                 ->whereDate('tanggal_produksi', '<=', $endDate)
-                ->count();
+                ->orderBy('tanggal_produksi', 'asc')
+                ->orderBy('batch_number', 'asc')
+                ->pluck('id')
+                ->values();
 
             return response()->json([
-                'count' => $count,
+                'count' => $ids->count(),
+                'ids' => $ids,
+                'token' => 'bulk_sertifikat_job_' . Str::random(16),
                 'start_date' => $startDate,
                 'end_date' => $endDate,
             ]);
         }
 
-        // Lepaskan lock session sebelum proses DomPDF agar tab/request user lain tidak ikut menunggu (anti-lemot)
-        if ($request->hasSession()) {
-            $request->session()->save();
-        }
-        if (function_exists('session_write_close')) {
-            @session_write_close();
-        }
+        // Lepaskan lock session sebelum proses DomPDF agar tab/request user lain tidak ikut menunggu
+        $this->releaseSessionLock($request);
 
         ini_set('memory_limit', '512M');
         set_time_limit(300);
 
-        $produksiList = Produksi::select('id', 'product_id', 'batch_number', 'tanggal_expired', 'tanggal_produksi')
-            ->with([
-                'product:id,name,tipe,ukuran',
-                'checkQualityControl' => function ($q) {
-                    $q->select('id', 'produksi_id', 'quality_id', 'nilai_real')
-                      ->with('qualityControl:id,parameter_pengujian,nilai_standart,urutan');
-                },
-            ])
-            ->whereHas('checkQualityControl')
+        $produksiList = $this->fetchProduksiForSertifikatQuery()
             ->whereDate('tanggal_produksi', '>=', $startDate)
             ->whereDate('tanggal_produksi', '<=', $endDate)
             ->orderBy('tanggal_produksi', 'asc')
@@ -411,43 +404,17 @@ class PrintController extends Controller
             return redirect()->back()->with('error', 'Gagal membuat file arsip ZIP.');
         }
 
-        // Baca & encode logo hanya 1x untuk semua PDF dalam batch ini
-        $logoSrc = public_asset('images/KING-DATAR.png');
+        $assets = $this->getSertifikatAssets();
         $usedNames = [];
 
         foreach ($produksiList as $idx => $produksi) {
-            $batchnumber = $produksi->batch_number ?: (string) $produksi->id;
-            $safeBatch = preg_replace('/[\/\\\\:*?"<>|]/', '-', trim($batchnumber));
-
-            $dataQC = $produksi->checkQualityControl
-                ->sortBy(function ($item) {
-                    return $item->qualityControl->urutan ?? 9999;
-                })
-                ->values();
-
-            $html = view('print.print-sertifikat-analis', [
-                'dataQC' => $dataQC,
-                'batchnumber' => $batchnumber,
-                'produksi' => $produksi,
-                'logoSrc' => $logoSrc,
-            ])->render();
-
-            $pdf = Pdf::loadHTML($html)->setPaper('A4', 'portrait');
-            $pdfBytes = $pdf->output();
-
-            $entryName = 'Sertifikat Analis - ' . $safeBatch . '.pdf';
-            if (isset($usedNames[$entryName])) {
-                $usedNames[$entryName]++;
-                $entryName = 'Sertifikat Analis - ' . $safeBatch . ' (' . $usedNames[$entryName] . ').pdf';
-            } else {
-                $usedNames[$entryName] = 1;
-            }
+            $pdfBytes = $this->renderSertifikatPdfBytes($produksi, $assets);
+            $entryName = $this->buildUniqueSertifikatEntryName($produksi, $usedNames);
 
             $zip->addFromString($entryName, $pdfBytes);
-            // PDF DomPDF sudah terkompresi FlateDecode; STORE menghindari re-kompresi CPU berat
             $zip->setCompressionName($entryName, ZipArchive::CM_STORE);
 
-            unset($pdf, $pdfBytes, $html, $dataQC);
+            unset($pdfBytes);
             if (($idx + 1) % 10 === 0) {
                 gc_collect_cycles();
             }
@@ -455,13 +422,213 @@ class PrintController extends Controller
 
         $zip->close();
 
-        $downloadName = $startDate === $endDate
-            ? 'Sertifikat Analis - ' . $startDate . '.zip'
-            : 'Sertifikat Analis - ' . $startDate . '_sd_' . $endDate . '.zip';
+        return response()
+            ->download($zipPath, $this->buildBulkZipFilename($startDate, $endDate), ['Content-Type' => 'application/zip'])
+            ->deleteFileAfterSend(true);
+    }
+
+    /**
+     * Render sepotong kecil (chunk) PDF ke folder sementara agar tiap HTTP request selesai cepat
+     * di bawah batas Connection Timeout server hosting (LiteSpeed/Apache).
+     */
+    public function bulkSertifikatQcChunk(Request $request)
+    {
+        $request->validate([
+            'token' => ['required', 'regex:/^bulk_sertifikat_job_[A-Za-z0-9]{16}$/'],
+            'ids'   => 'required|array|min:1|max:10',
+            'ids.*' => 'integer',
+        ]);
+
+        $this->releaseSessionLock($request);
+
+        ini_set('memory_limit', '512M');
+        set_time_limit(120);
+
+        $jobDir = storage_path('tmp/' . $request->input('token'));
+        File::ensureDirectoryExists($jobDir);
+
+        $ids = array_values(array_unique(array_map('intval', $request->input('ids'))));
+        $produksiList = $this->fetchProduksiForSertifikatQuery()
+            ->whereIn('id', $ids)
+            ->orderBy('tanggal_produksi', 'asc')
+            ->orderBy('batch_number', 'asc')
+            ->get();
+
+        $assets = $this->getSertifikatAssets();
+        $saved = 0;
+
+        foreach ($produksiList as $produksi) {
+            $pdfBytes = $this->renderSertifikatPdfBytes($produksi, $assets);
+            $safeBatch = preg_replace('/[\/\\\\:*?"<>|]/', '-', trim((string) ($produksi->batch_number ?: $produksi->id)));
+            $fileName = 'Sertifikat Analis - ' . $safeBatch . '.pdf';
+            $targetPath = $jobDir . '/' . $fileName;
+
+            // Jika kebetulan batch number duplikat di DB, tambahkan ID produksi agar tidak saling menimpa
+            if (file_exists($targetPath)) {
+                $targetPath = $jobDir . '/Sertifikat Analis - ' . $safeBatch . ' (' . $produksi->id . ').pdf';
+            }
+
+            file_put_contents($targetPath, $pdfBytes);
+            unset($pdfBytes);
+            $saved++;
+        }
+
+        gc_collect_cycles();
+
+        return response()->json([
+            'saved' => $saved,
+        ]);
+    }
+
+    /**
+     * Gabungkan seluruh PDF hasil chunk di folder sementara menjadi 1 arsip ZIP dan kirimkan ke browser.
+     */
+    public function bulkSertifikatQcDownload(Request $request)
+    {
+        $request->validate([
+            'token'         => ['required', 'regex:/^bulk_sertifikat_job_[A-Za-z0-9]{16}$/'],
+            'tanggal_awal'  => 'required|date',
+            'tanggal_akhir' => 'nullable|date|after_or_equal:tanggal_awal',
+        ]);
+
+        $this->releaseSessionLock($request);
+
+        if (!class_exists(ZipArchive::class)) {
+            return redirect()->back()->with('error', 'Ekstensi PHP ZipArchive tidak tersedia di server.');
+        }
+
+        $token = $request->input('token');
+        $jobDir = storage_path('tmp/' . $token);
+
+        if (!File::isDirectory($jobDir)) {
+            return redirect()->back()->with('error', 'Sesi unduhan ZIP tidak ditemukan atau sudah kedaluwarsa.');
+        }
+
+        $pdfFiles = File::files($jobDir);
+        if (empty($pdfFiles)) {
+            File::deleteDirectory($jobDir);
+            return redirect()->back()->with('error', 'Tidak ada file sertifikat yang berhasil dibuat.');
+        }
+
+        $zipPath = storage_path('tmp/bulk_sertifikat_' . Str::random(12) . '.zip');
+        $zip = new ZipArchive();
+        if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            return redirect()->back()->with('error', 'Gagal membuat file arsip ZIP.');
+        }
+
+        foreach ($pdfFiles as $file) {
+            $entryName = $file->getFilename();
+            $zip->addFile($file->getPathname(), $entryName);
+            $zip->setCompressionName($entryName, ZipArchive::CM_STORE);
+        }
+
+        $zip->close();
+        File::deleteDirectory($jobDir);
+
+        $startDate = Carbon::parse($request->input('tanggal_awal'))->toDateString();
+        $endDate = $request->filled('tanggal_akhir')
+            ? Carbon::parse($request->input('tanggal_akhir'))->toDateString()
+            : $startDate;
 
         return response()
-            ->download($zipPath, $downloadName, ['Content-Type' => 'application/zip'])
+            ->download($zipPath, $this->buildBulkZipFilename($startDate, $endDate), ['Content-Type' => 'application/zip'])
             ->deleteFileAfterSend(true);
+    }
+
+    private function fetchProduksiForSertifikatQuery()
+    {
+        return Produksi::select('id', 'product_id', 'batch_number', 'tanggal_expired', 'tanggal_produksi')
+            ->with([
+                'product:id,name,tipe,ukuran',
+                'checkQualityControl' => function ($q) {
+                    $q->select('id', 'produksi_id', 'quality_id', 'nilai_real')
+                      ->with('qualityControl:id,parameter_pengujian,nilai_standart,urutan');
+                },
+            ])
+            ->whereHas('checkQualityControl');
+    }
+
+    private function getSertifikatAssets(): array
+    {
+        return [
+            'logoSrc'    => public_asset('images/KING-DATAR.png'),
+            'logoMmiSrc' => public_asset('images/logo kop surat MMI transparan.png'),
+            'bgLeftSrc'  => public_asset('images/kop-surat-jalan-kiri.png'),
+            'bgRightSrc' => public_asset('images/kop-surat-jalan.png'),
+        ];
+    }
+
+    private function renderSertifikatPdfBytes(Produksi $produksi, array $assets): string
+    {
+        $batchnumber = $produksi->batch_number ?: (string) $produksi->id;
+        $dataQC = $produksi->checkQualityControl
+            ->sortBy(function ($item) {
+                return $item->qualityControl->urutan ?? 9999;
+            })
+            ->values();
+
+        $html = view('print.print-sertifikat-analis', array_merge([
+            'dataQC' => $dataQC,
+            'batchnumber' => $batchnumber,
+            'produksi' => $produksi,
+        ], $assets))->render();
+
+        $pdf = Pdf::loadHTML($html)->setPaper('A4', 'portrait');
+        $bytes = $pdf->output();
+        unset($pdf, $html, $dataQC);
+
+        return $bytes;
+    }
+
+    private function buildUniqueSertifikatEntryName(Produksi $produksi, array &$usedNames): string
+    {
+        $batchnumber = $produksi->batch_number ?: (string) $produksi->id;
+        $safeBatch = preg_replace('/[\/\\\\:*?"<>|]/', '-', trim((string) $batchnumber));
+        $entryName = 'Sertifikat Analis - ' . $safeBatch . '.pdf';
+
+        if (isset($usedNames[$entryName])) {
+            $usedNames[$entryName]++;
+            return 'Sertifikat Analis - ' . $safeBatch . ' (' . $usedNames[$entryName] . ').pdf';
+        }
+
+        $usedNames[$entryName] = 1;
+        return $entryName;
+    }
+
+    private function buildBulkZipFilename(string $startDate, string $endDate): string
+    {
+        return $startDate === $endDate
+            ? 'Sertifikat Analis - ' . $startDate . '.zip'
+            : 'Sertifikat Analis - ' . $startDate . '_sd_' . $endDate . '.zip';
+    }
+
+    private function releaseSessionLock(Request $request): void
+    {
+        if ($request->hasSession()) {
+            $request->session()->save();
+        }
+        if (function_exists('session_write_close')) {
+            @session_write_close();
+        }
+    }
+
+    private function cleanupStaleBulkTmp(): void
+    {
+        $tmpDir = storage_path('tmp');
+        if (!File::isDirectory($tmpDir)) {
+            return;
+        }
+        $cutoff = time() - 7200; // 2 jam
+        foreach (File::directories($tmpDir) as $dir) {
+            if (str_starts_with(basename($dir), 'bulk_sertifikat_job_') && @filemtime($dir) < $cutoff) {
+                File::deleteDirectory($dir);
+            }
+        }
+        foreach (File::files($tmpDir) as $file) {
+            if (str_starts_with($file->getFilename(), 'bulk_sertifikat_') && $file->getMTime() < $cutoff) {
+                @unlink($file->getPathname());
+            }
+        }
     }
 
     public function printRiwayatAlat(Request $request) {

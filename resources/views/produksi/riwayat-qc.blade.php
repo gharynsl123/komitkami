@@ -289,23 +289,57 @@ $(document).ready(function() {
                     return;
                 }
 
+                const ids = Array.isArray(data.ids) ? data.ids : [];
+                const total = ids.length || data.count;
+                const token = data.token;
+                const chunkSize = 3;
+                let processed = 0;
+
+                for (let i = 0; i < ids.length; i += chunkSize) {
+                    const chunkIds = ids.slice(i, i + chunkSize);
+                    const donePreview = Math.min(i + chunkIds.length, total);
+
+                    if (bulkStatusEl) {
+                        bulkStatusEl.className = 'text-xs text-info fw-bold mb-0';
+                        bulkStatusEl.textContent = `Memproses sertifikat ${processed + 1}–${donePreview} dari ${total}...`;
+                    }
+                    btnBulk.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status"></span> ${donePreview}/${total}...`;
+
+                    const chunkRes = await fetch(`{{ route('qc.sertifikat.bulk.chunk') }}`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({ token: token, ids: chunkIds })
+                    });
+
+                    if (!chunkRes.ok) {
+                        throw new Error('Gagal memproses chunk PDF');
+                    }
+
+                    processed += chunkIds.length;
+                }
+
                 if (bulkStatusEl) {
                     bulkStatusEl.className = 'text-xs text-success fw-bold mb-0';
-                    bulkStatusEl.textContent = `Menyiapkan ${data.count} file PDF dalam 1 arsip ZIP...`;
+                    bulkStatusEl.textContent = `Selesai! Mengunduh ${total} sertifikat dalam 1 arsip ZIP...`;
                 }
-                btnBulk.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status"></span> Mengunduh (${data.count})...`;
+                btnBulk.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status"></span> Mengunduh ZIP...`;
 
-                const downloadUrl = `{{ route('qc.sertifikat.bulk') }}?tanggal_awal=${encodeURIComponent(start)}&tanggal_akhir=${encodeURIComponent(end)}`;
+                const downloadUrl = `{{ route('qc.sertifikat.bulk.download') }}?token=${encodeURIComponent(token)}&tanggal_awal=${encodeURIComponent(start)}&tanggal_akhir=${encodeURIComponent(end)}`;
                 window.location.href = downloadUrl;
 
                 setTimeout(function() {
                     btnBulk.disabled = false;
                     btnBulk.innerHTML = originalHtml;
-                }, Math.min(8000, Math.max(2000, data.count * 250)));
+                }, 2000);
             } catch (err) {
                 if (bulkStatusEl) {
                     bulkStatusEl.className = 'text-xs text-danger fw-bold mb-0';
-                    bulkStatusEl.textContent = 'Gagal memeriksa data sertifikat. Silakan coba lagi.';
+                    bulkStatusEl.textContent = 'Gagal memproses bulk download sertifikat. Silakan coba lagi.';
                 }
                 btnBulk.disabled = false;
                 btnBulk.innerHTML = originalHtml;
