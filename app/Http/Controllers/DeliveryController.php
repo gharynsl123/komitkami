@@ -22,6 +22,7 @@ use App\ManualInvoiceItem;
 use App\Product;
 use App\LogWebsite;
 use App\Produksi;
+
 class DeliveryController extends Controller
 {
     public function __construct()
@@ -367,10 +368,6 @@ class DeliveryController extends Controller
             ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
     }
 
-    /**
-     * Ambil daftar produksi (batch) unik yang dipakai pada delivery ini untuk sertifikat analis.
-     * Hanya batch yang memiliki data QC (checkQualityControl) yang disertakan.
-     */
     private function collectSertifikatGroups(Deliveries $delivery)
     {
         return $delivery->items

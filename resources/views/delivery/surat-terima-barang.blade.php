@@ -11,28 +11,59 @@
         margin: 0;
     }
 
-    table,
-    td,
-    th {
-        width: 100%;
-        border-collapse: collapse;
-        border: none !important;
-    }
-
     body {
         font-family: Arial, sans-serif;
         font-size: 12px;
         margin: 1rem 2rem !important;
     }
 
-    .bordered-table,
-    .bordered-table th,
-    .bordered-table td {
+    #tb-terima-barang {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        table-layout: fixed !important;
+    }
+
+    #tb-terima-barang th,
+    #tb-terima-barang td {
         border: 1px solid #000000 !important;
-        border-collapse: collapse;
-        padding: 5px;
-        margin: 0px;
-        width: 100%;
+        border-collapse: collapse !important;
+        padding: 5px 4px !important;
+        margin: 0px !important;
+        vertical-align: middle !important;
+        width: auto !important;
+    }
+
+    #tb-terima-barang th.col-no,
+    #tb-terima-barang td.col-no {
+        width: 5% !important;
+        text-align: center !important;
+        white-space: nowrap !important;
+    }
+
+    #tb-terima-barang th.col-kode,
+    #tb-terima-barang td.col-kode {
+        width: 19% !important;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+    }
+
+    #tb-terima-barang th.col-nama,
+    #tb-terima-barang td.col-nama {
+        width: 39% !important;
+        white-space: nowrap !important;
+    }
+
+    #tb-terima-barang th.col-jumlah,
+    #tb-terima-barang td.col-jumlah {
+        width: 13% !important;
+        text-align: center !important;
+    }
+
+    #tb-terima-barang th.col-ket,
+    #tb-terima-barang td.col-ket {
+        width: 24% !important;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
     }
 </style>
 
@@ -49,7 +80,7 @@
             </td>
         </tr>
     </table>
-    <p style="text-align: center; font-size: 16px; font-weight: bold;">TANDA TERIMA BARANG</p>
+    <p style="text-align: center; font-size: 15pt; font-weight: bold;">TANDA TERIMA BARANG</p>
 
     <table style="width: 100%; margin-top: 1rem;">
         <tr>
@@ -64,15 +95,19 @@
                     <!-- Tabel Bersarang agar titik dua sejajar -->
                     <table style="border-collapse: collapse;">
                         <tr>
-                            <td style="width: 60px;">Tanggal</td>
+                            <td style="width: 60px;">Nomor </td>
                             <td style="width: 10px;">:</td>
-                            <td>{{$delivery->tanggal_terbit ? \Carbon\Carbon::parse($delivery->tanggal_terbit)->format('d M Y') : '_______________________'}}
-                            </td>
+                            <td>{{$delivery->no_sj ?? '_______________________'}}</td>
                         </tr>
                         <tr>
-                            <td>No. SJ</td>
+                            <td style="width: 60px;">Tanggal</td>
+                            <td style="width: 10px;">:</td>
+                            <td>{{$delivery->tanggal_terbit ? \Carbon\Carbon::parse($delivery->tanggal_terbit)->locale('id')->translatedFormat('d F Y') : '_______________________'}}</td>
+                        </tr>
+                        <tr>
+                            <td>No. PO</td>
                             <td>:</td>
-                            <td>{{$delivery->no_sj ?? '_______________________'}}</td>
+                            <td>{{$delivery->invoice->nomor_invoice ?? '_______________________'}}</td>
                         </tr>
                     </table>
                 </div>
@@ -80,45 +115,69 @@
         </tr>
     </table>
 
+    @php
+        $getDynamicFontSize = function($text) {
+            $len = strlen($text);
+            if ($len > 40) return '6pt';
+            if ($len > 25) return '7pt';
+            if ($len > 15) return '8pt';
+            return '11pt';
+        };
+    @endphp
 
-    <table class="bordered-table" style="margin-top: 1rem;">
+    <table id="tb-terima-barang" style="width: 100%; margin-top: 1rem; border-collapse: collapse; table-layout: fixed;">
         <thead>
             <tr>
-                <th style="width: 0.5rem;">No</th>
-                <th style="width: 3rem;">Kode Produk</th>
-                <th style="width: 4rem;">Nama Produk</th>
-                <th style="width: 1rem;">Jumlah</th>
-                <th style="width: 3rem;">Keterangan</th>
+                <th class="col-no" style="width: 5% !important; text-align: center;">No</th>
+                <th class="col-kode" style="width: 19% !important; text-align: center;">Kode Produk</th>
+                <th class="col-nama" style="width: 39% !important; text-align: center;">Nama Produk</th>
+                <th class="col-jumlah" style="width: 13% !important; text-align: center;">Jumlah</th>
+                <th class="col-ket" style="width: 24% !important; text-align: center;">Keterangan</th>
             </tr>
         </thead>
         <tbody>
             @foreach($delivery->items as $index => $item)
                 @php
-                    $rawName = $item->order->product->name; 
-                    
+                    $rawName = $item->order->product->name ?? '';
+
                     // Hapus kurung beserta isinya
                     $cleanName = preg_replace('/\s*\(.*?\)\s*/', ' ', $rawName);
-                    
+
                     // Rapikan spasi ganda jika ada
                     $productName = trim(preg_replace('/\s+/', ' ', $cleanName));
+                    $displayProductName = $productName !== '' ? $productName : 'Belum Di tentukan';
+                    $nameFontSize = $getDynamicFontSize($displayProductName);
+
+                    $noteLines = preg_split("/\r\n|\n|\r/", (string) ($item->note ?? ''));
                 @endphp
                 <tr>
-                    <td style="text-align: center;">{{$index + 1}}</td>
-                    <td>{{$item->order->product->code ?? 'Belum Di tentukan'}}</td>
-                    <td>{{ $productName ?? 'Belum Di tentukan' }}</td>
-                    <td style="text-align: center;">{{$item->jumlah_barang ?? 'Belum Di tentukan'}}
-                        {{$item->order->product->tipe}}</td>
-                    <td style="text-align: left;">{!! nl2br(e($item->note)) !!}</td>
+                    <td class="col-no" style="width: 5% !important; text-align: center;">{{$index + 1}}</td>
+                    <td class="col-kode" style="width: 19% !important;">{{$item->order->product->code ?? 'Belum Di tentukan'}}</td>
+                    <td class="col-nama" style="width: 39% !important; font-size: {{ $nameFontSize }} !important; white-space: nowrap;">{{ $displayProductName }}</td>
+                    <td class="col-jumlah" style="width: 13% !important; text-align: center;">{{$item->jumlah_barang ?? 'Belum Di tentukan'}}
+                        {{ optional($item->order->product)->tipe }}</td>
+                    <td class="col-ket" style="width: 24% !important; text-align: left;">
+                        @foreach($noteLines as $line)
+                            @php $trimmedLine = trim($line); @endphp
+                            @if($trimmedLine !== '')
+                                @if(preg_match('/^ED\b/i', $trimmedLine))
+                                    <div style="text-align: center; font-weight: bold;">{{ $trimmedLine }}</div>
+                                @else
+                                    <div style="text-align: left;">{{ $trimmedLine }}</div>
+                                @endif
+                            @endif
+                        @endforeach
+                    </td>
                 </tr>
             @endforeach
 
             @for($i = $delivery->items->count(); $i < 10; $i++)
                 <tr>
-                    <td style="text-align: center;">&nbsp;</td>
-                    <td>&nbsp;</td>
-                    <td>&nbsp;</td>
-                    <td style="text-align: center;">&nbsp;</td>
-                    <td>&nbsp;</td>
+                    <td class="col-no" style="width: 5% !important; text-align: center;">&nbsp;</td>
+                    <td class="col-kode" style="width: 19% !important;">&nbsp;</td>
+                    <td class="col-nama" style="width: 39% !important;">&nbsp;</td>
+                    <td class="col-jumlah" style="width: 13% !important; text-align: center;">&nbsp;</td>
+                    <td class="col-ket" style="width: 24% !important;">&nbsp;</td>
                 </tr>
             @endfor
         </tbody>

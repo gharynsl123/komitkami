@@ -292,6 +292,10 @@
                         }
                     }
 
+                    if (str_contains($spesifikasi, ".")) {
+                        $spesifikasi = str_replace(".", ",", $spesifikasi);
+                    }
+
                     if (str_contains($item->nilai_real, ".")) {
                         $item->nilai_real = str_replace(".", ",", $item->nilai_real);
                     }

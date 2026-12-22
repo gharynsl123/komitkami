@@ -135,7 +135,7 @@
                                 </div>
 
                                 <div class="d-flex justify-content-end gap-2 flex-wrap w-100">
-                                    <a href="{{ url('/lihat-surat', $delivery->slug) }}" class="btn btn-primary btn-sm m-0">
+                                    <a target="_blank" href="{{ url('/lihat-surat', $delivery->slug) }}" class="btn btn-primary btn-sm m-0">
                                         Lihat Surat
                                     </a>
 
