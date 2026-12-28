@@ -1218,9 +1218,16 @@ class PrintController extends Controller
 
     /**
      * Render single-pass DomPDF table flowing full-page with repeated kop header,
-     * dynamic "Hal : X dari Y" page numbering, and full-height dummy rows on the last page.
+     * dynamic "Hal : X dari Y" page numbering, and optional dummy rows on the last page.
      */
-    private function streamFullPageTablePdf(string $view, array $data, int $colCount, string $filename) {
+    private function streamFullPageTablePdf(
+        string $view,
+        array $data,
+        int $colCount,
+        string $filename,
+        string $orientation = 'portrait',
+        bool $drawDummyRows = true
+    ) {
         $html = view($view, $data)->render();
 
         $dompdf = app('dompdf.wrapper')->getDomPDF();
@@ -1231,7 +1238,7 @@ class PrintController extends Controller
         $dompdf->setCallbacks([
             'layout_tracker' => [
                 'event' => 'end_frame',
-                'f' => function ($frame) use (&$halBox, &$lastBottomPt, &$thBoxes, $colCount) {
+                'f' => function ($frame) use (&$halBox, &$lastBottomPt, &$thBoxes, $colCount, $drawDummyRows) {
                     $node = $frame->get_node();
                     if (!$node) {
                         return;
@@ -1245,13 +1252,13 @@ class PrintController extends Controller
                             'w' => $frame->get_margin_width(),
                             'h' => $frame->get_margin_height(),
                         ];
-                    } elseif ($nodeName === 'th' && count($thBoxes) < $colCount) {
+                    } elseif ($drawDummyRows && $nodeName === 'th' && count($thBoxes) < $colCount) {
                         $pos = $frame->get_position();
                         $thBoxes[] = [
                             'x' => $pos['x'],
                             'w' => $frame->get_margin_width(),
                         ];
-                    } elseif ($nodeName === 'tr') {
+                    } elseif ($drawDummyRows && $nodeName === 'tr') {
                         $cls = $node->getAttribute('class');
                         if (strpos($cls, 'data-row') !== false || strpos($cls, 'thead-row') !== false) {
                             $pos = $frame->get_position();
@@ -1262,7 +1269,7 @@ class PrintController extends Controller
             ]
         ]);
 
-        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->setPaper('A4', $orientation);
         $dompdf->loadHtml($html);
         $dompdf->render();
         $dompdf->setCallbacks([]);
@@ -1270,10 +1277,12 @@ class PrintController extends Controller
         $canvas = $dompdf->getCanvas();
         $usableBottomPt = $canvas->get_height() - 30.5;
         $dummyRowHeightPt = 13.5;
-        $dummyRows = (int) floor(max(0, $usableBottomPt - $lastBottomPt) / $dummyRowHeightPt);
+        $dummyRows = $drawDummyRows
+            ? (int) floor(max(0, $usableBottomPt - $lastBottomPt) / $dummyRowHeightPt)
+            : 0;
 
         $colEdges = [];
-        if (count($thBoxes) === $colCount) {
+        if ($drawDummyRows && count($thBoxes) === $colCount) {
             foreach ($thBoxes as $box) {
                 $colEdges[] = $box['x'];
             }
@@ -1429,12 +1438,17 @@ class PrintController extends Controller
 
         $stockIn = $query->orderBy('tanggal_masuk', 'asc')->get();
 
-        $pdf = Pdf::loadView('print.buku-penerimaan-barang', [
-            'stockIn' => $stockIn,
-            'year' => $request->year
-        ])->setPaper('A4', 'landscape');
-
-        return $pdf->stream('Buku Penerimaan Barang.pdf');
+        return $this->streamFullPageTablePdf(
+            'print.buku-penerimaan-barang',
+            [
+                'stockIn' => $stockIn,
+                'year' => $request->year,
+            ],
+            14,
+            'Buku Penerimaan Barang.pdf',
+            'landscape',
+            false
+        );
     }
 
     public function logBookPengirimanBarang(Request $request) {

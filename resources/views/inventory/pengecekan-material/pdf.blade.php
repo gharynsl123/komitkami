@@ -1,7 +1,7 @@
 @php
     $master = $type == 'manual' ? $manual_report : $stock_in;
 
-    // Fallbacks for manual report 
+    // Fallbacks for manual report
     $tanggal_ed = $type == 'manual' ? $master->expired_date : $master->tanggal_ed;
     $vendor = $type == 'manual' ? '-' : $master->vendor;
     $stok = $type == 'manual' ? $pengambilanSampel->jumlah_barang_datang : $master->stok;
@@ -172,50 +172,50 @@
 
         <table class="table-bordered w-100">
             <tr>
-                <td colspan="4" class="text-center">
+                <td colspan="5" class="text-center">
                     <div class="title mt-3">INSPEKSI PENERIMAAN {{ strtoupper($inventory->type) }}</div>
                     <div class="text-left mt-3" style="font-size: 10px;">Nomor Dokumen : KIG-QC-F-01-01-02</div>
                 </td>
             </tr>
             <tr>
                 <td class="label-cell">Bagian</td>
-                <td colspan="3">: QC</td>
+                <td colspan="4">: QC</td>
             </tr>
             <tr>
                 <td class="label-cell">Tanggal</td>
-                <td colspan="3">: {{ $inspeksiPenerimaan->tanggal->format('d-m-Y') }}</td>
+                <td colspan="4">: {{ $inspeksiPenerimaan->tanggal->format('d-m-Y') }}</td>
             </tr>
             <tr>
                 <td class="label-cell">Nama Material</td>
-                <td colspan="3">: <span style="{{ $getResizableStyle($inventory->name) }}">{{ $inventory->name }}</span></td>
+                <td colspan="4">: <span style="{{ $getResizableStyle($inventory->name) }}">{{ $inventory->name }}</span></td>
             </tr>
             <tr>
                 <td class="label-cell">No. Batch</td>
-                <td colspan="3">: {{ $master->nomor_batch ?? '-' }}</td>
+                <td colspan="4">: {{ $master->nomor_batch ?? '-' }}</td>
             </tr>
             <tr>
                 <td class="label-cell">Expired Date</td>
-                <td colspan="3">: {{ $formatDate($pengambilanSampel->expired_date ?? $inspeksiPenerimaan->tanggal_ed ?? $tanggal_ed) }}</td>
+                <td colspan="4">: {{ $formatDate($pengambilanSampel->expired_date ?? $inspeksiPenerimaan->tanggal_ed ?? $tanggal_ed) }}</td>
             </tr>
             <tr>
                 <td class="label-cell">Nama Supplier</td>
-                <td colspan="3">: {{ $master->suplierMaterial->name ?? '-' }}</td>
+                <td colspan="4">: {{ $master->suplierMaterial->name ?? '-' }}</td>
             </tr>
             <tr>
                 <td class="label-cell">Negara Supplier</td>
-                <td colspan="3">: {{ $master->suplierMaterial->address ?? '-' }}</td>
+                <td colspan="4">: {{ $master->suplierMaterial->address ?? '-' }}</td>
             </tr>
             <tr>
                 <td class="label-cell">Nama Produsen</td>
-                <td colspan="3">: {{ $mfgName }}</td>
+                <td colspan="4">: {{ $mfgName }}</td>
             </tr>
             <tr>
                 <td class="label-cell">Negara Produsen</td>
-                <td colspan="3">: {{ $inspeksiPenerimaan->negara_asal ?? $mfgAddress ?? '-' }}</td>
+                <td colspan="4">: {{ $inspeksiPenerimaan->negara_asal ?? $mfgAddress ?? '-' }}</td>
             </tr>
             <tr>
                 <td class="label-cell">Dokumen Pendukung</td>
-                <td colspan="3">:
+                <td colspan="4">:
                     <span class="checkbox-container"><span
                             class="checkbox {{ ($inspeksiPenerimaan && $inspeksiPenerimaan->doc_coa) ? 'checked' : '' }}"></span>
                         CoA</span>
@@ -233,10 +233,11 @@
             <tr>
                 <td class="text-center font-weight-bold" rowspan="2" style="vertical-align: middle;">Pemeriksaan</td>
                 <td class="text-center font-weight-bold" rowspan="2" style="vertical-align: middle;">Spesifikasi</td>
-                <td class="text-center font-weight-bold" colspan="2">Hasil</td>
+                <td class="text-center font-weight-bold" colspan="3">Hasil</td>
             </tr>
             <tr>
                 <td class="text-center font-weight-bold">Atas</td>
+                <td class="text-center font-weight-bold">Tengah</td>
                 <td class="text-center font-weight-bold">Bawah</td>
             </tr>
             <tr>
@@ -260,13 +261,19 @@
                 </td>
                 <td style="text-align: center">
                     <br><br>
+                    {{ $inspeksiPenerimaan->hasil_bentuk_tengah ?? '-' }}<br><br>
+                    {{ $inspeksiPenerimaan->hasil_warna_tengah ?? '-' }}<br><br>
+                    {{ $inspeksiPenerimaan->hasil_rasa_tengah ?? '-' }}
+                </td>
+                <td style="text-align: center">
+                    <br><br>
                     {{ $inspeksiPenerimaan->hasil_bentuk_bawah ?? '-' }}<br><br>
                     {{ $inspeksiPenerimaan->hasil_warna_bawah ?? '-' }}<br><br>
                     {{ $inspeksiPenerimaan->hasil_rasa_bawah ?? '-' }}
                 </td>
             </tr>
             <tr>
-                <td colspan="4" style="padding: 20px 5px;">
+                <td colspan="5" style="padding: 20px 5px;">
                     Kesimpulan : &nbsp;&nbsp;&nbsp; Memenuhi syarat
                     <span class="checkbox-container"><span
                             class="checkbox {{ ($inspeksiPenerimaan && in_array($inspeksiPenerimaan->kesimpulan, ['Memenuhi syarat', 'Memenuhi Syarat', 'memenuhisyarat'])) ? 'checked' : '' }}"></span>
@@ -508,7 +515,7 @@
                             $hasil_atas = trim($detail->hasil_atas ?? '-');
                             $hasil_tengah = trim($detail->hasil_tengah ?? '-');
                             $hasil_bawah = trim($detail->hasil_bawah ?? '-');
-                            
+
                             // Skip row if persyaratan is '-' OR all results are '-'
                             if ($persyaratan === '-' || ($hasil_atas === '-' && $hasil_tengah === '-' && $hasil_bawah === '-')) {
                                 continue;
@@ -574,77 +581,67 @@
                 @endif
             </div>
 
-            <table class="table-bordered w-100">
+            <table class="table-bordered w-100" style="table-layout: fixed;">
                 <tr>
-                    <td colspan="2" class="text-center">
+                    <td colspan="4" class="text-center">
                         <div class="title mt-3">FORM PENGUJIAN {{ strtoupper($inventory->type) }}</div>
                         <div class="text-left mt-3" style="font-size: 10px;">Nomor Dokumen : KIG-QC-F-06-04-02</div>
                     </td>
                 </tr>
                 <tr>
-                    <td class="label-cell">Nama Bahan</td>
-                    <td>: <span style="{{ $getResizableStyle($inventory->name) }}">{{ $inventory->name }}</span></td>
+                    <td colspan="2" style="width: 35%;">Nama Bahan</td>
+                    <td colspan="2" style="width: 65%;">: <span style="{{ $getResizableStyle($inventory->name) }}">{{ $inventory->name }}</span></td>
                 </tr>
                 <tr>
-                    <td class="label-cell">Nomer Bets</td>
-                    <td>: {{ $master->nomor_batch ?? '-' }}</td>
+                    <td colspan="2" style="width: 35%;">Nomer Bets</td>
+                    <td colspan="2" style="width: 65%;">: {{ $master->nomor_batch ?? '-' }}</td>
                 </tr>
                 <tr>
-                    <td class="label-cell">Tanggal</td>
-                    <td>: {{ $formatDate($pengujian->tanggal) }}</td>
+                    <td colspan="2" style="width: 35%;">Tanggal</td>
+                    <td colspan="2" style="width: 65%;">: {{ $formatDate($pengujian->tanggal) }}</td>
                 </tr>
                 <tr>
-                    <td class="label-cell">Nama Supplier</td>
-                    <td>: {{ $master->suplierMaterial->name ?? '-' }}</td>
+                    <td colspan="2" style="width: 35%;">Nama Supplier</td>
+                    <td colspan="2" style="width: 65%;">: {{ $master->suplierMaterial->name ?? '-' }}</td>
                 </tr>
                 <tr>
-                    <td class="label-cell">Negara Supplier</td>
-                    <td>: {{ $master->suplierMaterial->address ?? '-' }}</td>
+                    <td colspan="2" style="width: 35%;">Negara Supplier</td>
+                    <td colspan="2" style="width: 65%;">: {{ $master->suplierMaterial->address ?? '-' }}</td>
                 </tr>
                 <tr>
-                    <td class="label-cell">Nama Produsen</td>
-                    <td>: {{ $mfgName }}</td>
+                    <td colspan="2" style="width: 35%;">Nama Produsen</td>
+                    <td colspan="2" style="width: 65%;">: {{ $mfgName }}</td>
                 </tr>
                 <tr>
-                    <td class="label-cell">Negara Produsen</td>
-                    <td>: {{ $inspeksiPenerimaan->negara_asal ?? $mfgAddress ?? '-' }}</td>
+                    <td colspan="2" style="width: 35%;">Negara Produsen</td>
+                    <td colspan="2" style="width: 65%;">: {{ $inspeksiPenerimaan->negara_asal ?? $mfgAddress ?? '-' }}</td>
                 </tr>
-            </table>
+                <tr>
+                    <th style="width: 5%;">No</th>
+                    <th style="width: 30%;">Parameter Uji</th>
+                    <th style="width: 35%;">Spesifikasi</th>
+                    <th style="width: 30%;">Hasil</th>
+                </tr>
+                @php $no = 1; @endphp
+                @foreach($pengujian->details as $detail)
+                    @php
+                        $spesifikasi = trim($detail->spesifikasi);
+                        $hasil = trim($detail->hasil ?? '-');
 
-            <table class="table-bordered w-100" style="margin-top: -1px;">
-                <thead>
+                        // Skip row if spesifikasi is '-' OR hasil is '-'
+                        if ($spesifikasi === '-' || $hasil === '-') {
+                            continue;
+                        }
+                    @endphp
                     <tr>
-                        <th style="width: 5%;">No</th>
-                        <th style="width: 30%;">Parameter Uji</th>
-                        <th style="width: 35%;">Spesifikasi</th>
-                        <th style="width: 30%;">Hasil</th>
+                        <td class="text-center" style="width: 5%;">{{ $no++ }}</td>
+                        <td style="width: 30%;">{{ trim(str_replace(': Spesifikasi', '', $detail->parameter_uji)) }}</td>
+                        <td style="width: 35%;">{{ $detail->spesifikasi }}</td>
+                        <td style="width: 30%;">{{ $detail->hasil }}</td>
                     </tr>
-                </thead>
-                <tbody>
-                    @php $no = 1; @endphp
-                    @foreach($pengujian->details as $detail)
-                        @php
-                            $spesifikasi = trim($detail->spesifikasi);
-                            $hasil = trim($detail->hasil ?? '-');
-                            
-                            // Skip row if spesifikasi is '-' OR hasil is '-'
-                            if ($spesifikasi === '-' || $hasil === '-') {
-                                continue;
-                            }
-                        @endphp
-                        <tr>
-                            <td class="text-center">{{ $no++ }}</td>
-                            <td>{{ trim(str_replace(': Spesifikasi', '', $detail->parameter_uji)) }}</td>
-                            <td>{{ $detail->spesifikasi }}</td>
-                            <td>{{ $detail->hasil }}</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-
-            <table class="table-bordered w-100" style="margin-top: -1px; border-top: none;">
+                @endforeach
                 <tr>
-                    <td style="padding: 20px 10px; border-top: none;">
+                    <td colspan="4" style="padding: 20px 10px;">
                         Kesimpulan : Memenuhi Syarat <span
                             class="checkbox {{ (in_array($pengujian->kesimpulan, ['Memenuhi syarat', 'Memenuhi Syarat', 'memenuhisyarat'])) ? 'checked' : '' }}"></span>
                         &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
@@ -674,67 +671,57 @@
                 @endif
             </div>
 
-            <table class="table-bordered w-100">
+            <table class="table-bordered w-100" style="table-layout: fixed;">
                 <tr>
-                    <td colspan="2" class="text-center">
-                        <div class="title mt-3">FORM PENGUJIAN {{ strtoupper($inventory->type) }}</div>
+                    <td colspan="4" class="text-center">
+                        <div class="title mt-3">FORM PENGUJIAN {{ strtoupper($inventory->type == 'Bahan Baku' ? 'Bahan Baku' : 'bahan kemasan') }}</div>
                         <div class="text-left mt-3" style="font-size: 10px;">Nomor Dokumen : KIG-QC-F-06-04-02</div>
                     </td>
                 </tr>
                 <tr>
-                    <td class="label-cell">Nama Bahan</td>
-                    <td>: <span style="{{ $getResizableStyle($inventory->name) }}">{{ $inventory->name }}</span></td>
+                    <td colspan="2" style="width: 35%;">Nama Bahan</td>
+                    <td colspan="2" style="width: 65%;">: <span style="{{ $getResizableStyle($inventory->name) }}">{{ $inventory->name }}</span></td>
                 </tr>
                 <tr>
-                    <td class="label-cell">Nomer Bets</td>
-                    <td>: {{ $master->nomor_batch ?? '-' }}</td>
+                    <td colspan="2" style="width: 35%;">Nomer Bets</td>
+                    <td colspan="2" style="width: 65%;">: {{ $master->nomor_batch ?? '-' }}</td>
                 </tr>
                 <tr>
-                    <td class="label-cell">Tanggal</td>
-                    <td>: {{ $formatDate($pengujian->tanggal) }}</td>
+                    <td colspan="2" style="width: 35%;">Tanggal</td>
+                    <td colspan="2" style="width: 65%;">: {{ $formatDate($pengujian->tanggal) }}</td>
                 </tr>
                 <tr>
-                    <td class="label-cell">Nama Supplier</td>
-                    <td>: {{ $master->suplierMaterial->name ?? '-' }}</td>
+                    <td colspan="2" style="width: 35%;">Nama Supplier</td>
+                    <td colspan="2" style="width: 65%;">: {{ $master->suplierMaterial->name ?? '-' }}</td>
                 </tr>
                 <tr>
-                    <td class="label-cell">Negara Supplier</td>
-                    <td>: {{ $master->suplierMaterial->address ?? '-' }}</td>
+                    <td colspan="2" style="width: 35%;">Negara Supplier</td>
+                    <td colspan="2" style="width: 65%;">: {{ $master->suplierMaterial->address ?? '-' }}</td>
                 </tr>
                 <tr>
-                    <td class="label-cell">Nama Produsen</td>
-                    <td>: {{ $mfgName }}</td>
+                    <td colspan="2" style="width: 35%;">Nama Produsen</td>
+                    <td colspan="2" style="width: 65%;">: {{ $mfgName }}</td>
                 </tr>
                 <tr>
-                    <td class="label-cell">Negara Produsen</td>
-                    <td>: {{ $inspeksiPenerimaan->negara_asal ?? $mfgAddress ?? '-' }}</td>
+                    <td colspan="2" style="width: 35%;">Negara Produsen</td>
+                    <td colspan="2" style="width: 65%;">: {{ $inspeksiPenerimaan->negara_asal ?? $mfgAddress ?? '-' }}</td>
                 </tr>
-            </table>
-
-            <table class="table-bordered w-100" style="margin-top: -1px;">
-                <thead>
+                <tr>
+                    <th style="width: 5%;">No</th>
+                    <th style="width: 30%;">Parameter Uji</th>
+                    <th style="width: 35%;">Spesifikasi</th>
+                    <th style="width: 30%;">Hasil</th>
+                </tr>
+                @foreach($pengujian->details as $idx => $detail)
                     <tr>
-                        <th style="width: 5%;">No</th>
-                        <th style="width: 30%;">Parameter Uji</th>
-                        <th style="width: 35%;">Spesifikasi</th>
-                        <th style="width: 30%;">Hasil</th>
+                        <td class="text-center" style="width: 5%;">{{ $idx + 1 }}</td>
+                        <td style="width: 30%;">{{ trim(str_replace(': Spesifikasi', '', $detail->parameter_uji)) }}</td>
+                        <td style="width: 35%;">{{ $detail->spesifikasi }}</td>
+                        <td style="width: 30%;">{{ $detail->hasil }}</td>
                     </tr>
-                </thead>
-                <tbody>
-                    @foreach($pengujian->details as $idx => $detail)
-                        <tr>
-                            <td class="text-center">{{ $idx + 1 }}</td>
-                            <td>{{ trim(str_replace(': Spesifikasi', '', $detail->parameter_uji)) }}</td>
-                            <td>{{ $detail->spesifikasi }}</td>
-                            <td>{{ $detail->hasil }}</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-
-            <table class="table-bordered w-100" style="margin-top: -1px; border-top: none;">
+                @endforeach
                 <tr>
-                    <td style="padding: 20px 10px; border-top: none;">
+                    <td colspan="4" style="padding: 20px 10px;">
                         Kesimpulan : Memenuhi Syarat <span
                             class="checkbox {{ (in_array($pengujian->kesimpulan, ['Memenuhi syarat', 'Memenuhi Syarat', 'memenuhisyarat'])) ? 'checked' : '' }}"></span>
                         &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;

@@ -113,7 +113,7 @@
             $deliveredPerOrder = [];
 
             $rowNumber = 0;
- 
+
             $getDynamicFontSize = function ($text) {
                 $len = strlen($text);
                 if ($len > 40) return '8px';
@@ -202,8 +202,8 @@
                             $middleRowIndex = floor(($rowspan - 1) / 2);
                         @endphp
                         @foreach($item->stockOuts as $batchIndex => $batch)
-                            @php 
-                                $rowNumber++; 
+                            @php
+                                $rowNumber++;
                                 $isMiddleBatch = $batchIndex == $middleRowIndex;
                                 $isLastBatch = $batchIndex == ($rowspan - 1);
                                 $bBottom = $isLastBatch ? '1px solid #000' : 'none';
