@@ -198,8 +198,13 @@
      ══════════════════════════════════════════════════════════════════ --}}
 @foreach($groupedHasil as $loopIndex => $group)
     @php
-        $hasilList  = $group['items'];
-        $mikrobaUji = $group['label'];
+        $mikrobaUji      = $group['label'];
+        $targetTotalRows = 12;
+        $itemChunks      = $group['items']->chunk($targetTotalRows);
+        if ($itemChunks->isEmpty()) {
+            $itemChunks = collect([collect([])]);
+        }
+        $isLastGroup = $loop->last;
 
         // Formatter helpers
         $fmtAwalCfu = function($val) {
@@ -236,11 +241,13 @@
         $fmtPct = function($val) {
             return \App\Http\Controllers\MikrobiologiController::formatPersenTruncate($val, 3);
         };
-
-        $filledCount    = count($hasilList);
-        $targetTotalRows = 16;
-        $emptyCount     = max(0, $targetTotalRows - $filledCount);
     @endphp
+
+    @foreach($itemChunks as $hasilList)
+        @php
+            $filledCount = count($hasilList);
+            $emptyCount  = max(0, $targetTotalRows - $filledCount);
+        @endphp
 
     @if(!empty($logoSrc))
         <img src="{{ $logoSrc }}" class="logo-img" alt="KOMITKAMI INTINUSA GEMILANG">
@@ -323,8 +330,8 @@
                             }
                         }
 
-                        $displaySampel = $namaProduk ?? ($item->sampel_uji ?? '-');
-                        $displayBatch  = $noBatch    ?? ($item->no_batch   ?? '-');
+                        $displaySampel = $namaProduk ?? (optional(optional($item->produksi)->product)->name ?? ($item->sampel_uji ?? '-'));
+                        $displayBatch  = $noBatch    ?? ($item->no_batch ?: (optional($item->produksi)->batch_number ?? '-'));
                         $displayKontak = $item->waktu_kontak ?? '30 Detik';
                         $logReduksiClean = ($item->awal_log !== null && $item->clean_log !== null)
                             ? ((float) $item->awal_log - (float) $item->clean_log)
@@ -390,9 +397,10 @@
     </div>
 
     {{-- Page break setelah setiap halaman kecuali yang terakhir --}}
-    @if(!$loop->last)
-        <div class="page-break"></div>
-    @endif
+        @if(!($isLastGroup && $loop->last))
+            <div class="page-break"></div>
+        @endif
+    @endforeach
 @endforeach
 
 </body>

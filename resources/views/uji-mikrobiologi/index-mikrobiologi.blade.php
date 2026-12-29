@@ -63,33 +63,42 @@
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
 </div>
 @endif
+@if(session('error'))
+<div class="alert alert-danger mx-4 alert-dismissible fade show text-white" role="alert">
+    {{ session('error') }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+@endif
 
-{{-- Nav Tab Style ala Download Spesifikasi --}}
-<div class="row mx-3 mb-4">
-    <div class="col-lg-5 col-md-7 col-12">
-        <div class="nav-wrapper position-relative end-0">
-            <ul class="nav nav-pills nav-fill p-1" id="pills-tab" role="tablist">
-                {{-- DATA PRODUKSI TAB --}}
-                <li class="nav-item" role="presentation">
-                    <a class="nav-link mb-0 active" id="pills-produksi-tab" data-bs-toggle="tab" href="#pills-produksi" role="tab"
-                        aria-controls="pills-produksi" aria-selected="true">
-                        <i class="material-icons">science</i>
-                        <span>Data Produksi</span>
-                        <span class="badge bg-gradient-primary badge-tab">{{ $produksiList->count() }}</span>
-                    </a>
-                </li>
+{{-- Nav Tab & Tombol Download Hasil Uji --}}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mx-4 mb-4">
+    <div class="nav-wrapper position-relative" style="min-width: 320px; max-width: 480px; width: 100%;">
+        <ul class="nav nav-pills nav-fill p-1" id="pills-tab" role="tablist">
+            {{-- DATA PRODUKSI TAB --}}
+            <li class="nav-item" role="presentation">
+                <a class="nav-link mb-0 active" id="pills-produksi-tab" data-bs-toggle="tab" href="#pills-produksi" role="tab"
+                    aria-controls="pills-produksi" aria-selected="true">
+                    <i class="material-icons">science</i>
+                    <span>Data Produksi</span>
+                    <span class="badge bg-gradient-primary badge-tab">{{ $produksiList->count() }}</span>
+                </a>
+            </li>
 
-                {{-- DATA MANUAL TAB --}}
-                <li class="nav-item" role="presentation">
-                    <a class="nav-link mb-0" id="pills-manual-tab" data-bs-toggle="tab" href="#pills-manual" role="tab"
-                        aria-controls="pills-manual" aria-selected="false">
-                        <i class="material-icons">edit_note</i>
-                        <span>Data Manual</span>
-                        <span class="badge bg-gradient-secondary badge-tab">{{ $manualList->count() }}</span>
-                    </a>
-                </li>
-            </ul>
-        </div>
+            {{-- DATA MANUAL TAB --}}
+            <li class="nav-item" role="presentation">
+                <a class="nav-link mb-0" id="pills-manual-tab" data-bs-toggle="tab" href="#pills-manual" role="tab"
+                    aria-controls="pills-manual" aria-selected="false">
+                    <i class="material-icons">edit_note</i>
+                    <span>Data Manual</span>
+                    <span class="badge bg-gradient-secondary badge-tab">{{ $manualList->count() }}</span>
+                </a>
+            </li>
+        </ul>
+    </div>
+    <div>
+        <a href="{{ route('mikrobiologi.print-all') }}" target="_blank" class="btn bg-gradient-success btn-sm mb-0 d-inline-flex align-items-center px-3 py-2">
+            <i class="material-icons text-sm me-1">download</i> Download HASIL UJI
+        </a>
     </div>
 </div>
 
@@ -151,16 +160,9 @@
                                     @endif
                                 </td>
                                 <td class="text-end pe-3">
-                                    <div class="d-inline-flex align-items-center gap-1">
-                                        @if($sudahAdaLaporan)
-                                            <a href="{{ url('/print-laporan-mikrobiologi', $produksi->batch_number) }}" target="_blank" class="btn btn-sm btn-success mb-0 d-inline-flex align-items-center px-2 py-1" title="Download Laporan PDF">
-                                                <i class="material-icons text-sm me-1">download</i> PDF
-                                            </a>
-                                        @endif
-                                        <a href="{{ url('proses-uji-mikroba', $produksi->batch_number) }}" class="btn btn-sm btn-outline-primary mb-0 d-inline-flex align-items-center px-2 py-1">
-                                            <i class="material-icons text-sm me-1">visibility</i> Detail
-                                        </a>
-                                    </div>
+                                    <a href="{{ url('proses-uji-mikroba', $produksi->batch_number) }}" class="btn btn-sm btn-outline-primary mb-0 d-inline-flex align-items-center px-2 py-1">
+                                        <i class="material-icons text-sm me-1">visibility</i> Detail
+                                    </a>
                                 </td>
                             </tr>
                             @empty
@@ -205,7 +207,6 @@
                                 <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Clean (%)</th>
                                 <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Dirty (%)</th>
                                 <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Petugas</th>
-                                <th class="text-secondary opacity-7"></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -229,15 +230,10 @@
                                     {{ $laporan->persen_dirty !== null ? number_format($laporan->persen_dirty, 2).'%' : '-' }}
                                 </td>
                                 <td class="text-sm">{{ $laporan->petugas ?? '-' }}</td>
-                                <td class="text-end pe-3">
-                                    <a href="{{ url('/print-laporan-mikrobiologi-manual', $laporan->id) }}" target="_blank" class="btn btn-sm btn-success mb-0 d-inline-flex align-items-center px-2 py-1" title="Download Laporan PDF">
-                                        <i class="material-icons text-sm me-1">download</i> PDF
-                                    </a>
-                                </td>
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="11" class="text-center text-muted py-5">
+                                <td colspan="10" class="text-center text-muted py-5">
                                     <i class="material-icons" style="font-size:36px;">edit_note</i>
                                     <p class="mt-2 mb-0">Belum ada laporan manual.</p>
                                     <small>Klik <strong>"Tambah Laporan Manual"</strong> untuk menambahkan data.</small>
@@ -525,8 +521,7 @@ $(document).ready(function () {
         pageLength  : 10,
         columnDefs  : [
             { targets: 0, searchable: false, orderable: false },     // Kolom "No." tidak dicari
-            { targets: 4, orderDataType: 'batch-relevance-manual' }, // Kolom "No. Batch" diutamakan
-            { targets: -1, searchable: false, orderable: false }    // Kolom Aksi tidak dicari
+            { targets: 4, orderDataType: 'batch-relevance-manual' }  // Kolom "No. Batch" diutamakan
         ],
         language: {
             search           : 'Cari:',

@@ -279,6 +279,42 @@ class MikrobiologiController extends Controller
     }
 
     /**
+     * Download / Stream PDF gabungan seluruh Laporan Hasil Uji Antimikroba
+     * (kumpulan laporan yang sudah dikerjakan, tetap dipisah per 3 parameter mikroba).
+     */
+    public function printAllLaporan()
+    {
+        ini_set('memory_limit', '512M');
+        ini_set('max_execution_time', '300');
+
+        $hasilAll = HasilMikrobiologi::with(['produksi.product'])
+            ->orderBy('tanggal', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
+
+        if ($hasilAll->isEmpty()) {
+            return redirect()->back()->with('error', 'Belum ada data laporan hasil uji antimikroba.');
+        }
+
+        $namaProduk = null;
+        $noBatch    = null;
+        $noDokumen  = $hasilAll->first()->no_dokumen ?? 'KIG-QC-F-09-02-01';
+        $produksi   = null;
+
+        $groupedHasil = $this->groupHasilByMikroba($hasilAll);
+
+        $pdf = Pdf::loadView('print.laporan-hasil-uji-antimikroba', compact(
+            'produksi',
+            'groupedHasil',
+            'namaProduk',
+            'noBatch',
+            'noDokumen'
+        ))->setPaper('A4', 'landscape');
+
+        return $pdf->stream('Laporan_Hasil_Uji_Antimikroba.pdf');
+    }
+
+    /**
      * Download / Stream PDF Laporan Hasil Uji Antimikroba Produksi
      * — 3 halaman terpisah: Candida albicans, E. Coli, S. Aureus
      */

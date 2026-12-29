@@ -38,7 +38,7 @@
                 <input type="hidden" name="user_id" value="{{ Auth::user()->id }}">
             </div>
         </div>
-        
+
         <!-- Nama Penyerah -->
         <div class="col-md-6">
             <label class="form-label small fw-bold">Nama Penyerah <span class="text-danger">*</span></label>
@@ -174,7 +174,7 @@ $(document).ready(function() {
 
     $('#select-material').on('change', function() {
         var inventoryId = $(this).val();
-        
+
         if (inventoryId) {
             var selectedType = $(this).find(':selected').data('type');
 
@@ -183,7 +183,7 @@ $(document).ready(function() {
             } else {
                 $('#label-satuan').text('Gram'); // default jika ada tipe lain
             }
-            
+
             // Ambil Data Supplier
             $.ajax({
                 url: '/get-supliers/' + inventoryId,
@@ -216,14 +216,14 @@ $(document).ready(function() {
                     console.log(error);
                 }
             });
-            
+
             // Bahan Kemas Handler
             if (selectedType !== 'Bahan Baku') {
                 $('#batch-container').hide();
                 $('#input_nomor_batch').val('');
                 $('#stock-info-container').show();
                 $('#stok_tersedia_info').val('Loading stok...');
-                
+
                 // Fetch total stock
                 $.ajax({
                     url: '/stock-opname/get-batches/inventory/' + inventoryId,
