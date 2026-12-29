@@ -97,12 +97,6 @@
         .row-data td  { height: 19px; }
         .row-empty td { height: 17px; }
 
-        .produk-title {
-            font-weight: bold;
-            font-size: 7.8pt;
-            display: block;
-        }
-
         .mikroba-subtitle {
             font-size: 6.8pt;
             color: #333;
@@ -283,31 +277,32 @@
                 {{-- Header Baris 1 --}}
                 <tr>
                     <th class="th-vert" rowspan="3" style="width: 2.8%;"><div>Tanggal</div></th>
-                    <th rowspan="3" style="width: 20.2%;">Sampel Uji</th>
-                    <th rowspan="3" style="width: 9%;">No. Batch</th>
-                    <th rowspan="3" style="width: 6%;">Waktu<br>Kontak</th>
-                    <th colspan="2" rowspan="2" style="width: 14%;">Jumlah awal mikroba<br>pada suspensi</th>
-                    <th colspan="4" style="width: 28%;">Jumlah mikroba yang hidup</th>
-                    <th colspan="4" style="width: 20%;">Persentase jumlah<br>mikroba yang terbunuh</th>
+                    <th rowspan="3" style="width: 18.2%;">Sampel Uji</th>
+                    <th rowspan="3" style="width: 8.5%;">No. Batch</th>
+                    <th rowspan="3" style="width: 5.5%;">Waktu<br>Kontak</th>
+                    <th colspan="2" rowspan="2" style="width: 14%;">Jumlah Awal Mikroba<br>Pada Suspensi</th>
+                    <th colspan="4" style="width: 26%;">Jumlah Mikroba Yang Hidup</th>
+                    <th colspan="4" style="width: 19%;">Persentase Jumlah<br>Mikroba Yang Terbunuh</th>
+                    <th rowspan="3" style="width: 6%;">Status</th>
                 </tr>
                 {{-- Header Baris 2 --}}
                 <tr>
-                    <th colspan="2" style="font-style: italic;">Clean condition</th>
-                    <th colspan="2" style="font-style: italic;">Dirty condition</th>
-                    <th colspan="2" style="font-style: italic; font-size: 6.8pt;">Clean condition</th>
-                    <th colspan="2" style="font-style: italic; font-size: 6.8pt;">Dirty condition</th>
+                    <th colspan="2" style="font-style: italic;">Clean Condition</th>
+                    <th colspan="2" style="font-style: italic;">Dirty Condition</th>
+                    <th colspan="2" style="font-style: italic; font-size: 6.8pt;">Clean Condition</th>
+                    <th colspan="2" style="font-style: italic; font-size: 6.8pt;">Dirty Condition</th>
                 </tr>
                 {{-- Header Baris 3 --}}
                 <tr>
                     <th style="width: 7.5%;">CFU/mL</th>
                     <th style="width: 6.5%;">Log</th>
-                    <th style="width: 7.5%;">CFU/mL</th>
-                    <th style="width: 6.5%;">Log</th>
-                    <th style="width: 7.5%;">CFU/mL</th>
-                    <th style="width: 6.5%;">Log</th>
-                    <th style="width: 5.5%;">%</th>
+                    <th style="width: 7%;">CFU/mL</th>
+                    <th style="width: 6%;">Log</th>
+                    <th style="width: 7%;">CFU/mL</th>
+                    <th style="width: 6%;">Log</th>
+                    <th style="width: 5%;">%</th>
                     <th style="width: 4.5%;">Log Reduksi</th>
-                    <th style="width: 5.5%;">%</th>
+                    <th style="width: 5%;">%</th>
                     <th style="width: 4.5%;">Log Reduksi</th>
                 </tr>
             </thead>
@@ -339,6 +334,43 @@
                         $logReduksiDirty = ($item->awal_log !== null && $item->dirty_log !== null)
                             ? ((float) $item->awal_log - (float) $item->dirty_log)
                             : null;
+
+                        // Tentukan acuan Log dari master QC formula/pemeriksaan QC (default 5 Log)
+                        $acuanLog = 5.0;
+                        $itemProduksi = $item->produksi ?? ($produksi ?? null);
+                        if ($itemProduksi) {
+                            $mikroLower = strtolower($item->mikroba_uji ?? $mikrobaUji ?? '');
+                            $kw = null;
+                            if (str_contains($mikroLower, 'albicans') || str_contains($mikroLower, 'candida')) {
+                                $kw = 'albicans';
+                            } elseif (str_contains($mikroLower, 'aureus') || str_contains($mikroLower, 'staph')) {
+                                $kw = 'aureus';
+                            } elseif (str_contains($mikroLower, 'coli')) {
+                                $kw = 'coli';
+                            }
+
+                            if ($kw) {
+                                $standarStr = null;
+                                if ($itemProduksi->bahanBaku && $itemProduksi->bahanBaku->qualityControl) {
+                                    $qcMatch = $itemProduksi->bahanBaku->qualityControl->first(function ($qc) use ($kw) {
+                                        return stripos($qc->parameter_pengujian ?? '', $kw) !== false;
+                                    });
+                                    $standarStr = $qcMatch->nilai_standart ?? null;
+                                }
+                                if (empty($standarStr) && $itemProduksi->checkQualityControl) {
+                                    $chkMatch = $itemProduksi->checkQualityControl->first(function ($chk) use ($kw) {
+                                        return stripos(optional($chk->qualityControl)->parameter_pengujian ?? '', $kw) !== false;
+                                    });
+                                    $standarStr = optional($chkMatch ? $chkMatch->qualityControl : null)->nilai_standart;
+                                }
+                                if (!empty($standarStr) && preg_match('/(\d+(?:[.,]\d+)?)/', (string) $standarStr, $mStd)) {
+                                    $acuanLog = (float) str_replace(',', '.', $mStd[1]);
+                                }
+                            }
+                        }
+
+                        // Hasil penentu adalah Log Reduksi Dirty (nilai yang dikirim ke QC & IPC)
+                        $isPassStatus = $logReduksiDirty !== null ? ($logReduksiDirty >= $acuanLog) : null;
                     @endphp
                     <tr class="row-data">
                         <td class="text-center">
@@ -355,9 +387,7 @@
                                 {{ $tglDay }}
                             @endif
                         </td>
-                        <td class="text-left">
-                            <span class="produk-title">{{ $displaySampel }}</span>
-                        </td>
+                        <td class="text-left">{{ $displaySampel }}</td>
                         <td class="text-center">{{ $displayBatch }}</td>
                         <td class="text-center">{{ $displayKontak }}</td>
                         <td class="text-center">{!! $fmtAwalCfu($item->awal_cfu_ml) !!}</td>
@@ -370,10 +400,19 @@
                         <td class="text-center">{{ $fmtLog($logReduksiClean) }}</td>
                         <td class="text-center">{{ $fmtPct($item->persen_dirty) }}</td>
                         <td class="text-center">{{ $fmtLog($logReduksiDirty) }}</td>
+                        <td class="text-center" style="white-space: nowrap; font-size: 7pt;">
+                            @if($isPassStatus === true)
+                                Pass / <span style="text-decoration: line-through;">Fail</span>
+                            @elseif($isPassStatus === false)
+                                <span style="text-decoration: line-through;">Pass</span> / Fail
+                            @else
+                                Pass / Fail
+                            @endif
+                        </td>
                     </tr>
                 @endforeach
 
-                {{-- Baris Kosong agar menyerupai format lembar fisik (minimal 16 baris total) --}}
+                {{-- Baris Kosong agar menyerupai format lembar fisik --}}
                 @for($k = 0; $k < $emptyCount; $k++)
                     <tr class="row-empty">
                         <td>&nbsp;</td>
@@ -390,6 +429,7 @@
                         <td>&nbsp;</td>
                         <td>&nbsp;</td>
                         <td>&nbsp;</td>
+                        <td class="text-center" style="white-space: nowrap; font-size: 7pt;">Pass / Fail</td>
                     </tr>
                 @endfor
             </tbody>

@@ -287,7 +287,11 @@ class MikrobiologiController extends Controller
         ini_set('memory_limit', '512M');
         ini_set('max_execution_time', '300');
 
-        $hasilAll = HasilMikrobiologi::with(['produksi.product'])
+        $hasilAll = HasilMikrobiologi::with([
+                'produksi.product',
+                'produksi.bahanBaku.qualityControl',
+                'produksi.checkQualityControl.qualityControl',
+            ])
             ->orderBy('tanggal', 'asc')
             ->orderBy('id', 'asc')
             ->get();
@@ -320,7 +324,13 @@ class MikrobiologiController extends Controller
      */
     public function printLaporan($batch_number)
     {
-        $produksi = Produksi::with(['product', 'hasilMikrobiologi'])
+        $produksi = Produksi::with([
+                'product',
+                'bahanBaku.qualityControl',
+                'checkQualityControl.qualityControl',
+                'hasilMikrobiologi.produksi.bahanBaku.qualityControl',
+                'hasilMikrobiologi.produksi.checkQualityControl.qualityControl',
+            ])
             ->where('batch_number', $batch_number)
             ->firstOrFail();
 
@@ -396,7 +406,17 @@ class MikrobiologiController extends Controller
             ],
         ];
 
-        foreach ($hasilAll as $row) {
+        $sortedHasil = collect($hasilAll)
+            ->sortBy(function ($row) {
+                $tanggal = !empty($row->tanggal)
+                    ? \Carbon\Carbon::parse($row->tanggal)->format('Y-m-d')
+                    : '9999-12-31';
+
+                return [$tanggal, (int) ($row->id ?? 0)];
+            })
+            ->values();
+
+        foreach ($sortedHasil as $row) {
             $p = strtolower($row->mikroba_uji ?? '');
             if (str_contains($p, 'candida') || str_contains($p, 'c. albicans')) {
                 $groups[0]['items']->push($row);
