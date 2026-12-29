@@ -311,7 +311,7 @@ class MikrobiologiController extends Controller
             'noDokumen'
         ))->setPaper('A4', 'landscape');
 
-        return $pdf->stream('Laporan_Hasil_Uji_Antimikroba.pdf');
+        return $pdf->stream('Laporan Hasil Uji Antimikroba.pdf');
     }
 
     /**
@@ -372,7 +372,7 @@ class MikrobiologiController extends Controller
             'noDokumen'
         ))->setPaper('A4', 'landscape');
 
-        return $pdf->stream('Laporan_Hasil_Uji_Antimikroba_Manual_' . $hasil->id . '.pdf');
+        return $pdf->stream('Laporan Hasil Uji Antimikroba Manual ' . $hasil->id . '.pdf');
     }
 
     /**
